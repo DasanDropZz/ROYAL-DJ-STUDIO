@@ -1,6 +1,6 @@
 package com.royaldjstudio
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.media.audiofx.Equalizer
 import android.net.Uri
 import android.os.Bundle
@@ -14,7 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var deckA: ExoPlayer
     private lateinit var deckB: ExoPlayer
     private var eqA: Equalizer? = null
