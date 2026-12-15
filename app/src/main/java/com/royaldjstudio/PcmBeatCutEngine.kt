@@ -14,10 +14,9 @@ import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Gapless PCM stutter loop. Decodes one short slice from the selected deck's current
- * playhead, then loops that PCM buffer in AudioTrack MODE_STATIC at the native audio
- * output layer. Unlike ExoPlayer seek polling, the loop boundary is not scheduled by
- * the UI thread.
+ * Native PCM beat loop. Decodes the requested beat-length slice and repeats it with
+ * AudioTrack MODE_STATIC, so loop boundaries are handled by the audio output layer
+ * rather than UI-thread seek polling. Each deck owns its own engine instance.
  */
 class PcmBeatCutEngine(private val context: Context) {
     @Volatile private var track: AudioTrack? = null
