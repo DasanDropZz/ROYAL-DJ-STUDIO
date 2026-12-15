@@ -55,7 +55,17 @@ class MainActivity : ComponentActivity() {
     private lateinit var stemStatus: TextView
     private lateinit var stemTracksContainer: LinearLayout
     private val stemPlayers = linkedMapOf<String, ExoPlayer>()
-    private val chooseStemInput = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { processStemUri(it) } }
+    private val autoMixPlayers = mutableListOf<ExoPlayer>()
+    private var separatedVocalFiles: Map<String, File> = emptyMap()
+    private var separatedBeatFiles: Map<String, File> = emptyMap()
+    private var pendingStemRole = "A"
+    private var stemBpmA = 120f
+    private var stemBpmB = 120f
+    private var stemOffsetA = 0L
+    private var stemOffsetB = 0L
+    private val chooseStemInput = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { processStemUri(it, pendingStemRole) }
+    }
 
     private val chooseA = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { load(deckA, it, true) } }
     private val chooseB = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { load(deckB, it, false) } }
@@ -159,7 +169,9 @@ class MainActivity : ComponentActivity() {
         gap(tools, 5)
         tools.addView(btn("⬇ DOWNLOAD OFFLINE AI MODEL • INT8", true) { downloadDemucsModel() }, LinearLayout.LayoutParams(-1, dp(42)))
         gap(tools, 5)
-        tools.addView(btn("✂ SEPARATE WAV INTO 4 STEMS") { chooseStemInput.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) }, LinearLayout.LayoutParams(-1, dp(42)))
+        tools.addView(btn("✂ SEPARATE SONG A / B INTO 4 STEMS") { chooseStemRole() }, LinearLayout.LayoutParams(-1, dp(42)))
+        gap(tools, 5)
+        tools.addView(btn("⚡ AI VOCAL + BEAT AUTO MIX", true) { startAiAutoMix() }, LinearLayout.LayoutParams(-1, dp(44)))
         stemStatus = txt("AI MODEL NOT DOWNLOADED • INT8 CPU MODEL ~84 MB", 8f, 0xFFFFD36A.toInt())
         tools.addView(stemStatus, LinearLayout.LayoutParams(-1, dp(35)))
         stemTracksContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -188,25 +200,97 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
-    private fun processStemUri(uri: Uri) {
-        stemStatus.text = "READING AUDIO • WAV INPUT REQUIRED"
+    private fun chooseStemRole() {
+        AlertDialog.Builder(this)
+            .setTitle("Choose the AI stem source")
+            .setItems(arrayOf("SONG A • extract VOCALS", "SONG B • extract BEAT / INSTRUMENTAL")) { _, which ->
+                pendingStemRole = if (which == 0) "A" else "B"
+                chooseStemInput.launch(arrayOf("audio/wav", "audio/x-wav"))
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun processStemUri(uri: Uri, role: String) {
+        stemStatus.text = "READING SONG $role • WAV INPUT REQUIRED"
         Thread {
             try {
-                val input = File(cacheDir, "royal_stem_input.wav")
+                val input = File(cacheDir, "royal_stem_input_$role.wav")
                 contentResolver.openInputStream(uri)?.use { source -> input.outputStream().use { source.copyTo(it) } }
                     ?: error("Cannot open selected audio")
-                val output = File(getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir, "RoyalDJ-Stems")
+                val bpm = BpmAnalyzer.analyze(input)
+                val output = File(getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir, "RoyalDJ-Stems/Song$role")
                 val result = DemucsSeparationService.separateWav(this, input, output) { done, total ->
-                    runOnUiThread { stemStatus.text = "AI SEPARATION • $done / $total CHUNKS" }
+                    runOnUiThread { stemStatus.text = "SONG $role AI SEPARATION • $done / $total CHUNKS" }
                 }
                 runOnUiThread {
-                    stemStatus.text = "SEPARATION COMPLETE • ${result.files.size} STEMS SAVED"
+                    if (role == "A") {
+                        separatedVocalFiles = result.files
+                        stemBpmA = bpm.bpm
+                        stemOffsetA = bpm.firstBeatMs
+                    } else {
+                        separatedBeatFiles = result.files
+                        stemBpmB = bpm.bpm
+                        stemOffsetB = bpm.firstBeatMs
+                    }
+                    val roleLabel = if (role == "A") "VOCAL SOURCE A" else "BEAT SOURCE B"
+                    stemStatus.text = "$roleLabel READY • EST. BPM ${"%.1f".format(Locale.US, bpm.bpm)} • ${result.files.size} STEMS"
                     showStemTracks(result.files)
                 }
             } catch (e: Exception) {
-                runOnUiThread { stemStatus.text = "SEPARATION FAILED • ${e.message ?: "UNSUPPORTED AUDIO"}" }
+                runOnUiThread { stemStatus.text = "SONG $role FAILED • ${e.message ?: "UNSUPPORTED WAV / AI MODEL"}" }
             }
         }.start()
+    }
+
+    private fun startAiAutoMix() {
+        val vocals = separatedVocalFiles.entries.firstOrNull { it.key.equals("vocals", true) }?.value
+        val beatNames = listOf("drums", "bass", "other")
+        val beatFiles = beatNames.mapNotNull { wanted ->
+            separatedBeatFiles.entries.firstOrNull { it.key.equals(wanted, true) }?.value
+        }
+        if (vocals == null || beatFiles.size != 3) {
+            stemStatus.text = "FIRST SEPARATE SONG A VOCALS AND SONG B INSTRUMENTAL"
+            return
+        }
+        autoMixPlayers.forEach { it.release() }
+        autoMixPlayers.clear()
+        val bpmDifference = kotlin.math.abs(stemBpmA - stemBpmB)
+        val targetBpm = maxOf(stemBpmA, stemBpmB)
+        val speedA = (targetBpm / stemBpmA).coerceIn(0.85f, 1.15f)
+        val speedB = (targetBpm / stemBpmB).coerceIn(0.85f, 1.15f)
+        val sources = listOf(vocals) + beatFiles
+        var readyCount = 0
+        var started = false
+        sources.forEachIndexed { index, file ->
+            val player = ExoPlayer.Builder(this).build()
+            autoMixPlayers += player
+            player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+            player.playbackParameters = PlaybackParameters(if (index == 0) speedA else speedB, 1f)
+            player.addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_READY && !started) {
+                        readyCount++
+                        if (readyCount == sources.size) {
+                            started = true
+                            autoMixPlayers.forEachIndexed { i, p ->
+                                p.seekTo(if (i == 0) stemOffsetA else stemOffsetB)
+                                p.play()
+                            }
+                            stemStatus.text = if (bpmDifference > 18f) {
+                                "AUTO MIX PLAYING • BPM GAP HIGH • APPROXIMATE SYNC"
+                            } else {
+                                "AUTO MIX PLAYING • VOCALS A + INSTRUMENTAL B • ${"%.1f".format(Locale.US, targetBpm)} BPM"
+                            }
+                        }
+                    }
+                }
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    stemStatus.text = "AUTO MIX PLAYER ERROR • ${error.errorCodeName}"
+                }
+            })
+            player.prepare()
+        }
     }
 
     private fun showStemTracks(files: Map<String, File>) {
@@ -453,6 +537,8 @@ class MainActivity : ComponentActivity() {
         if (::deckB.isInitialized) deckB.release()
         stemPlayers.values.forEach { it.release() }
         stemPlayers.clear()
+        autoMixPlayers.forEach { it.release() }
+        autoMixPlayers.clear()
         super.onDestroy()
     }
 }
