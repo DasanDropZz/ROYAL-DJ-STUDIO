@@ -202,7 +202,7 @@ class MainActivity : ComponentActivity() {
         gap(tools, 5)
         tools.addView(btn("⬇ DOWNLOAD OFFLINE AI MODEL • INT8", true) { downloadDemucsModel() }, LinearLayout.LayoutParams(-1, dp(42)))
         gap(tools, 5)
-        tools.addView(btn("✂ SEPARATE SONG A / B INTO 4 STEMS") { chooseStemRole() }, LinearLayout.LayoutParams(-1, dp(42)))
+        tools.addView(btn("✂ SEPARATE FLAC / M4A / MP4 / WAV INTO STEMS") { chooseStemRole() }, LinearLayout.LayoutParams(-1, dp(42)))
         gap(tools, 5)
         tools.addView(btn("⚡ AI VOCAL + BEAT AUTO MIX", true) { startAiAutoMix() }, LinearLayout.LayoutParams(-1, dp(44)))
         stemStatus = txt("AI MODEL NOT DOWNLOADED • INT8 CPU MODEL ~84 MB", 8f, 0xFFFFD36A.toInt())
@@ -238,14 +238,14 @@ class MainActivity : ComponentActivity() {
             .setTitle("Choose the AI stem source")
             .setItems(arrayOf("SONG A • extract VOCALS", "SONG B • extract BEAT / INSTRUMENTAL")) { _, which ->
                 pendingStemRole = if (which == 0) "A" else "B"
-                chooseStemInput.launch(arrayOf("audio/wav", "audio/x-wav"))
+                chooseStemInput.launch(arrayOf("audio/*", "video/mp4"))
             }
             .setNegativeButton("CANCEL", null)
             .show()
     }
 
     private fun processStemUri(uri: Uri, role: String) {
-        stemStatus.text = "READING SONG $role • WAV INPUT REQUIRED"
+        stemStatus.text = "DECODING SONG $role • FLAC / M4A / MP4 / WAV"
         Thread {
             try {
                 val input = File(cacheDir, "royal_stem_input_$role.wav")
@@ -270,7 +270,7 @@ class MainActivity : ComponentActivity() {
                     showStemTracks(result.files)
                 }
             } catch (e: Exception) {
-                runOnUiThread { stemStatus.text = "SONG $role FAILED • ${e.message ?: "UNSUPPORTED WAV / AI MODEL"}" }
+                runOnUiThread { stemStatus.text = "SONG $role FAILED • ${e.message ?: "UNSUPPORTED MEDIA / AI MODEL"}" }
             }
         }.start()
     }
