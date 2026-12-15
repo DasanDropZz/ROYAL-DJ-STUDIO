@@ -52,6 +52,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var mid: SeekBar
     private lateinit var high: SeekBar
     private lateinit var recordBtn: Button
+    private lateinit var stemStatus: TextView
+    private lateinit var stemTracksContainer: LinearLayout
+    private val stemPlayers = linkedMapOf<String, ExoPlayer>()
+    private val chooseStemInput = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { processStemUri(it) } }
 
     private val chooseA = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { load(deckA, it, true) } }
     private val chooseB = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { load(deckB, it, false) } }
@@ -141,15 +145,104 @@ class MainActivity : ComponentActivity() {
         gap(tools)
         tools.addView(txt("Local storage + direct stream URLs. Common Android codecs: MP3, M4A/AAC, FLAC, WAV, OGG, OPUS. WMA/AIFF support varies by device.", 9f, 0xFFB7B5BC.toInt()))
         gap(tools)
-        tools.addView(btn("VOCALS • DRUMS • BASS • MELODY • OTHER") {
-            AlertDialog.Builder(this).setTitle("5-Stem Separation")
-                .setMessage("The 5-stem workflow is planned, but actual AI separation needs a bundled/licensed model or a processing server. It is not active in this APK yet; this button does not pretend to separate audio.")
-                .setPositiveButton("OK", null).show()
-        }, LinearLayout.LayoutParams(-1, dp(48)))
+        tools.addView(btn("⬇ DOWNLOAD OFFLINE AI MODEL", true) { downloadDemucsModel() }, LinearLayout.LayoutParams(-1, dp(46)))
+        gap(tools)
+        tools.addView(btn("✂ SEPARATE WAV INTO 4 STEMS") { chooseStemInput.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) }, LinearLayout.LayoutParams(-1, dp(46)))
+        stemStatus = txt("AI MODEL NOT DOWNLOADED • FIRST DOWNLOAD ~91 MB", 9f, 0xFFFFD36A.toInt())
+        tools.addView(stemStatus, LinearLayout.LayoutParams(-1, dp(42)))
+        stemTracksContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        tools.addView(stemTracksContainer)
         root.addView(tools)
         root.addView(txt("ROYAL DJ STUDIO • BUILT FOR THE MIX", 9f, 0xFF6F707A.toInt()).apply { setPadding(0, dp(15), 0, 0) })
         setContentView(scroll)
         applyCrossfade()
+    }
+
+    private fun downloadDemucsModel() {
+        stemStatus.text = "DOWNLOADING AI MODEL • KEEP WI-FI ON"
+        Thread {
+            try {
+                val model = DemucsModelManager.ensureModel(this) { received, total ->
+                    runOnUiThread {
+                        val mb = received / (1024 * 1024)
+                        val totalMb = if (total > 0) total / (1024 * 1024) else 0
+                        stemStatus.text = if (totalMb > 0) "MODEL DOWNLOAD • $mb / $totalMb MB" else "MODEL DOWNLOAD • $mb MB"
+                    }
+                }
+                runOnUiThread { stemStatus.text = "AI MODEL READY • OFFLINE AVAILABLE • ${model.length() / (1024 * 1024)} MB" }
+            } catch (e: Exception) {
+                runOnUiThread { stemStatus.text = "MODEL DOWNLOAD FAILED • ${e.message ?: "CHECK INTERNET"}" }
+            }
+        }.start()
+    }
+
+    private fun processStemUri(uri: Uri) {
+        stemStatus.text = "READING AUDIO • WAV INPUT REQUIRED"
+        Thread {
+            try {
+                val input = File(cacheDir, "royal_stem_input.wav")
+                contentResolver.openInputStream(uri)?.use { source -> input.outputStream().use { source.copyTo(it) } }
+                    ?: error("Cannot open selected audio")
+                val output = File(getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir, "RoyalDJ-Stems")
+                val result = DemucsSeparationService.separateWav(this, input, output) { done, total ->
+                    runOnUiThread { stemStatus.text = "AI SEPARATION • $done / $total CHUNKS" }
+                }
+                runOnUiThread {
+                    stemStatus.text = "SEPARATION COMPLETE • ${result.files.size} STEMS SAVED"
+                    showStemTracks(result.files)
+                }
+            } catch (e: Exception) {
+                runOnUiThread { stemStatus.text = "SEPARATION FAILED • ${e.message ?: "UNSUPPORTED AUDIO"}" }
+            }
+        }.start()
+    }
+
+    private fun showStemTracks(files: Map<String, File>) {
+        stemPlayers.values.forEach { it.release() }
+        stemPlayers.clear()
+        stemTracksContainer.removeAllViews()
+        val volumeBars = linkedMapOf<String, SeekBar>()
+        val muted = linkedSetOf<String>()
+        var soloStem: String? = null
+        files.forEach { (name, file) ->
+            val player = ExoPlayer.Builder(this).build()
+            player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+            player.prepare()
+            stemPlayers[name] = player
+            val row = card()
+            row.addView(txt(name.uppercase(Locale.US), 12f, 0xFFFFC857.toInt(), true))
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            controls.addView(btn("▶ PLAY") { player.play() }, LinearLayout.LayoutParams(0, dp(42), 1f))
+            controls.addView(btn("Ⅱ PAUSE") { player.pause() }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(4) })
+            controls.addView(btn("MUTE") {
+                if (muted.contains(name)) muted.remove(name) else muted.add(name)
+                refreshStemVolumes(volumeBars, muted, soloStem)
+            }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(4) })
+            controls.addView(btn("SOLO") {
+                soloStem = if (soloStem == name) null else name
+                refreshStemVolumes(volumeBars, muted, soloStem)
+            }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(4) })
+            row.addView(controls)
+            row.addView(txt("VOLUME", 8f, 0xFFB7B5BC.toInt()).apply { gravity = Gravity.START })
+            val volume = SeekBar(this).apply { max = 100; progress = 100 }
+            volumeBars[name] = volume
+            volume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { refreshStemVolumes(volumeBars, muted, soloStem) }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+            row.addView(volume)
+            stemTracksContainer.addView(row)
+            gap(stemTracksContainer, 7)
+        }
+        refreshStemVolumes(volumeBars, muted, soloStem)
+    }
+
+    private fun refreshStemVolumes(bars: Map<String, SeekBar>, muted: Set<String>, solo: String?) {
+        stemPlayers.forEach { (name, player) ->
+            val audible = !muted.contains(name) && (solo == null || solo == name)
+            player.volume = if (audible) (bars[name]?.progress ?: 100) / 100f else 0f
+        }
     }
 
     private fun eqSlider(parent: LinearLayout, title: String): SeekBar {
@@ -327,6 +420,8 @@ class MainActivity : ComponentActivity() {
         eqA?.release(); eqB?.release(); bassA?.release(); bassB?.release(); virtualA?.release(); virtualB?.release()
         if (::deckA.isInitialized) deckA.release()
         if (::deckB.isInitialized) deckB.release()
+        stemPlayers.values.forEach { it.release() }
+        stemPlayers.clear()
         super.onDestroy()
     }
 }
