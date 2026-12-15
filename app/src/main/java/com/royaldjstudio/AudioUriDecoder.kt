@@ -139,7 +139,14 @@ object AudioUriDecoder {
             writeLeShort(out, 16)
             out.writeBytes("data")
             writeLeInt(out, dataSize.toInt())
-            raw.inputStream().buffered().use { input -> input.copyTo(out) }
+            raw.inputStream().buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    out.write(buffer, 0, count)
+                }
+            }
         }
     }
 
