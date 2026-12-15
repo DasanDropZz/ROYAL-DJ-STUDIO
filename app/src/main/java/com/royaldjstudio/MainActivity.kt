@@ -11,8 +11,6 @@ import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
 import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.Environment
 import android.text.InputType
 import android.view.Gravity
@@ -41,24 +39,15 @@ class MainActivity : ComponentActivity() {
     private var recorder: MediaRecorder? = null
     private var recordFile: File? = null
     private var cross = 50
-    private val beatCutHandler = Handler(Looper.getMainLooper())
     private var beatCutPlayer: ExoPlayer? = null
     private var beatCutStartMs = 0L
-    private var beatCutIntervalMs = 0L
     private var beatCutActive = false
     private var beatCutDeck = ""
     private var beatCutMultiplier = 0
-    private val beatCutLoop = object : Runnable {
-        override fun run() {
-            val player = beatCutPlayer
-            if (!beatCutActive || player == null || player.mediaItemCount == 0) return
-            val end = beatCutStartMs + beatCutIntervalMs
-            if (player.currentPosition >= end || player.currentPosition < beatCutStartMs) {
-                player.seekTo(beatCutStartMs)
-            }
-            beatCutHandler.postDelayed(this, 12L)
-        }
-    }
+    private var beatCutWasPlaying = false
+    private var deckAUri: Uri? = null
+    private var deckBUri: Uri? = null
+    private var pcmBeatCutEngine: PcmBeatCutEngine? = null
     private var bpmA = 120f
     private var bpmB = 120f
     private lateinit var status: TextView
@@ -438,6 +427,8 @@ class MainActivity : ComponentActivity() {
     }
     private fun load(p: ExoPlayer, uri: Uri, isA: Boolean) {
         try { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+        if (beatCutActive) stopBeatCut()
+        if (isA) deckAUri = uri else deckBUri = uri
         p.setMediaItem(MediaItem.fromUri(uri)); p.prepare()
         val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "Audio track loaded"
         (if (isA) trackA else trackB).text = name
@@ -506,36 +497,68 @@ class MainActivity : ComponentActivity() {
                 status.text = String.format(Locale.US, "TEMPO MATCHED • %.1f BPM", target)
             }.setNegativeButton("CANCEL", null).show()
     }
-    /** Tap the same deck/rate again to stop; another rate switches immediately. */
+    /** Native PCM AudioTrack loop: tap the active rate again to toggle it off. */
     private fun toggleBeatCut(deck: String, multiplier: Int) {
         if (beatCutActive && beatCutDeck == deck && beatCutMultiplier == multiplier) {
             stopBeatCut()
             return
         }
+        if (beatCutActive) stopBeatCut()
         val player = if (deck == "A") deckA else deckB
-        if (player.mediaItemCount == 0 || player.duration <= 0 || !player.isPlaying) {
+        val uri = if (deck == "A") deckAUri else deckBUri
+        if (uri == null || player.mediaItemCount == 0 || player.duration <= 0 || !player.isPlaying) {
             status.text = "PLAY DECK $deck FIRST, THEN TAP ${multiplier}X"
             return
         }
         val bpm = if (deck == "A") bpmA else bpmB
-        // Timing is BPM-derived; Handler + seek remains an approximation, not sample-accurate DSP.
-        beatCutIntervalMs = (60_000.0 / bpm / multiplier).toLong().coerceAtLeast(1L)
-        beatCutStartMs = player.currentPosition
+        val loopMs = (60_000.0 / bpm / multiplier).toLong().coerceAtLeast(1L)
         beatCutPlayer = player
         beatCutDeck = deck
         beatCutMultiplier = multiplier
+        beatCutStartMs = player.currentPosition
+        beatCutWasPlaying = player.isPlaying
         beatCutActive = true
-        beatCutHandler.removeCallbacks(beatCutLoop)
-        beatCutHandler.post(beatCutLoop)
-        status.text = "BEAT CUT ON • DECK $deck • ${multiplier}X • TAP AGAIN TO STOP"
+        player.pause()
+        val engine = PcmBeatCutEngine(this)
+        pcmBeatCutEngine = engine
+        status.text = "PREPARING PCM LOOP • DECK $deck • ${multiplier}X"
+        engine.start(uri, beatCutStartMs, loopMs,
+            onReady = {
+                runOnUiThread {
+                    if (beatCutActive && pcmBeatCutEngine === engine) {
+                        status.text = "PCM BEAT CUT ON • DECK $deck • ${multiplier}X • TAP AGAIN TO STOP"
+                    }
+                }
+            },
+            onError = { message ->
+                runOnUiThread {
+                    if (pcmBeatCutEngine === engine) {
+                        engine.stop()
+                        pcmBeatCutEngine = null
+                        beatCutActive = false
+                        if (beatCutWasPlaying) player.play()
+                        status.text = "PCM BEAT CUT ERROR • $message"
+                    }
+                }
+            }
+        )
     }
 
     private fun stopBeatCut() {
+        pcmBeatCutEngine?.stop()
+        pcmBeatCutEngine = null
+        val player = beatCutPlayer
+        val resume = beatCutWasPlaying
+        val position = beatCutStartMs
         beatCutActive = false
-        beatCutHandler.removeCallbacks(beatCutLoop)
         beatCutPlayer = null
         beatCutDeck = ""
         beatCutMultiplier = 0
+        beatCutWasPlaying = false
+        if (player != null && resume && !isFinishing) {
+            player.seekTo(position)
+            player.play()
+        }
         if (::status.isInitialized && !isFinishing) status.text = "BEAT CUT OFF"
     }
 
