@@ -123,20 +123,48 @@ class PcmBeatCutEngine(private val context: Context) {
                     }
                 }
                 check(!cancelled.get()) { "Beat cut cancelled" }
-                val bytes = pcm.toByteArray()
+                val decodedBytes = pcm.toByteArray()
                 val frameBytes = channels * 2
-                val alignedSize = bytes.size - (bytes.size % frameBytes)
-                require(alignedSize >= frameBytes * 32) { "Could not decode enough audio for this beat slice" }
+                val alignedSize = decodedBytes.size - (decodedBytes.size % frameBytes)
+                require(alignedSize >= frameBytes * 64) { "Could not decode enough audio for this beat slice" }
+                // Crossfade the tail into the head, then loop from the first post-fade frame.
+                // This removes the hard discontinuity that caused an audible click/chop at every wrap.
+                val fadeFrames = (sampleRate * 0.012).toInt().coerceAtLeast(1).coerceAtMost(alignedSize / frameBytes / 4)
+                val pcmBytes = ByteArrayOutputStream(alignedSize)
+                val inputPcm = ByteBuffer.wrap(decodedBytes, 0, alignedSize).order(ByteOrder.LITTLE_ENDIAN)
+                val samples = ShortArray(alignedSize / 2)
+                for (i in samples.indices) samples[i] = inputPcm.short
+                for (frame in fadeFrames until (alignedSize / frameBytes - fadeFrames)) {
+                    for (channel in 0 until channels) {
+                        val sample = samples[frame * channels + channel]
+                        pcmBytes.write(sample.toInt() and 0xFF)
+                        pcmBytes.write((sample.toInt() shr 8) and 0xFF)
+                    }
+                }
+                for (i in 0 until fadeFrames) {
+                    val theta = (i + 1).toDouble() / (fadeFrames + 1) * (Math.PI / 2.0)
+                    val tailGain = kotlin.math.cos(theta)
+                    val headGain = kotlin.math.sin(theta)
+                    for (channel in 0 until channels) {
+                        val tail = samples[(alignedSize / frameBytes - fadeFrames + i) * channels + channel].toDouble()
+                        val head = samples[i * channels + channel].toDouble()
+                        val mixed = (tail * tailGain + head * headGain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                        pcmBytes.write(mixed and 0xFF)
+                        pcmBytes.write((mixed shr 8) and 0xFF)
+                    }
+                }
+                val bytes = pcmBytes.toByteArray()
+                val loopAlignedSize = bytes.size - (bytes.size % frameBytes)
                 val audioFormat = if (channels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
                 val audioTrack = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                     .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sampleRate).setChannelMask(audioFormat).build())
                     .setTransferMode(AudioTrack.MODE_STATIC)
-                    .setBufferSizeInBytes(alignedSize)
+                    .setBufferSizeInBytes(loopAlignedSize)
                     .build()
-                val written = audioTrack.write(bytes, 0, alignedSize, AudioTrack.WRITE_BLOCKING)
-                require(written == alignedSize) { "Audio output buffer write was incomplete" }
-                val frames = alignedSize / frameBytes
+                val written = audioTrack.write(bytes, 0, loopAlignedSize, AudioTrack.WRITE_BLOCKING)
+                require(written == loopAlignedSize) { "Audio output buffer write was incomplete" }
+                val frames = loopAlignedSize / frameBytes
                 check(audioTrack.setLoopPoints(0, frames, -1) == AudioTrack.SUCCESS) { "Device audio output does not support static looping" }
                 if (cancelled.get()) {
                     audioTrack.release()

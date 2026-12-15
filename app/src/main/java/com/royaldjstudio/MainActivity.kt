@@ -11,6 +11,8 @@ import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Environment
 import android.text.InputType
 import android.view.Gravity
@@ -64,20 +66,14 @@ class MainActivity : ComponentActivity() {
     private lateinit var mid: SeekBar
     private lateinit var high: SeekBar
     private lateinit var recordBtn: Button
-    private lateinit var stemStatus: TextView
-    private lateinit var stemTracksContainer: LinearLayout
-    private val stemPlayers = linkedMapOf<String, ExoPlayer>()
-    private val autoMixPlayers = mutableListOf<ExoPlayer>()
-    private var separatedVocalFiles: Map<String, File> = emptyMap()
-    private var separatedBeatFiles: Map<String, File> = emptyMap()
-    private var pendingStemRole = "A"
-    private var stemBpmA = 120f
-    private var stemBpmB = 120f
-    private var stemOffsetA = 0L
-    private var stemOffsetB = 0L
-    private val chooseStemInput = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { processStemUri(it, pendingStemRole) }
-    }
+    private data class DeckStemState(
+        val files: Map<String, File>,
+        val players: MutableMap<String, ExoPlayer>,
+        var mode: String = "ORIGINAL"
+    )
+    private val deckStemStates = mutableMapOf<String, DeckStemState>()
+    private val processingDecks = mutableSetOf<String>()
+    private val uiHandler = Handler(Looper.getMainLooper())
 
     private val chooseA = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { load(deckA, it, true) } }
     private val chooseB = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { load(deckB, it, false) } }
@@ -188,181 +184,139 @@ class MainActivity : ComponentActivity() {
         }
         rightContent.addView(cutB)
 
-        rightContent.addView(heading("MUSIC SOURCE  •  AI STEMS"))
-        val tools = card()
-        tools.addView(btn("＋ LOAD DIRECT AUDIO URL") { urlDialog() }, LinearLayout.LayoutParams(-1, dp(42)))
-        gap(tools, 5)
-        tools.addView(btn("⬇ DOWNLOAD OFFLINE AI MODEL • INT8", true) { downloadDemucsModel() }, LinearLayout.LayoutParams(-1, dp(42)))
-        gap(tools, 5)
-        tools.addView(btn("✂ SEPARATE FLAC / M4A / MP4 / WAV INTO STEMS") { chooseStemRole() }, LinearLayout.LayoutParams(-1, dp(42)))
-        gap(tools, 5)
-        tools.addView(btn("⚡ AI VOCAL + BEAT AUTO MIX", true) { startAiAutoMix() }, LinearLayout.LayoutParams(-1, dp(44)))
-        stemStatus = txt("AI MODEL NOT DOWNLOADED • INT8 CPU MODEL ~84 MB", 8f, 0xFFFFD36A.toInt())
-        tools.addView(stemStatus, LinearLayout.LayoutParams(-1, dp(35)))
-        stemTracksContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        tools.addView(stemTracksContainer)
-        rightContent.addView(tools)
+        rightContent.addView(heading("MUSIC SOURCE"))
+        rightContent.addView(btn("＋ LOAD DIRECT AUDIO URL") { urlDialog() }, LinearLayout.LayoutParams(-1, dp(42)))
+        rightContent.addView(txt("AI VOCAL / INSTRUMENT SPLIT IS BUILT INTO EACH DECK", 8f, 0xFFFFD36A.toInt()))
         rightContent.addView(txt("ROYAL DJ STUDIO  •  BUILT FOR THE MIX", 8f, 0xFF777F91.toInt()).apply { setPadding(0, dp(9), 0, 0) })
         setContentView(root)
         applyCrossfade()
     }
 
-    private fun downloadDemucsModel() {
-        stemStatus.text = "DOWNLOADING AI MODEL • KEEP WI-FI ON"
+    private fun splitDeck(isA: Boolean) {
+        val deck = if (isA) "A" else "B"
+        val uri = if (isA) deckAUri else deckBUri
+        if (uri == null) { status.text = "LOAD A TRACK ON DECK $deck FIRST"; return }
+        if (deckStemStates.containsKey(deck)) { status.text = "DECK $deck AI SPLIT READY • CHOOSE VOCAL OR INSTRUMENT"; return }
+        if (!processingDecks.add(deck)) return
+        status.text = "DECK $deck • DOWNLOADING / PREPARING AI MODEL"
         Thread {
             try {
-                val model = DemucsModelManager.ensureModel(this) { received, total ->
-                    runOnUiThread {
-                        val mb = received / (1024 * 1024)
-                        val totalMb = if (total > 0) total / (1024 * 1024) else 0
-                        stemStatus.text = if (totalMb > 0) "MODEL DOWNLOAD • $mb / $totalMb MB" else "MODEL DOWNLOAD • $mb MB"
-                    }
-                }
-                runOnUiThread { stemStatus.text = "AI MODEL READY • INT8 CPU • OFFLINE • ${model.length() / (1024 * 1024)} MB" }
-            } catch (e: Exception) {
-                runOnUiThread { stemStatus.text = "MODEL DOWNLOAD FAILED • ${e.message ?: "CHECK INTERNET"}" }
-            }
-        }.start()
-    }
-
-    private fun chooseStemRole() {
-        AlertDialog.Builder(this)
-            .setTitle("Choose the AI stem source")
-            .setItems(arrayOf("SONG A • extract VOCALS", "SONG B • extract BEAT / INSTRUMENTAL")) { _, which ->
-                pendingStemRole = if (which == 0) "A" else "B"
-                chooseStemInput.launch(arrayOf("audio/*", "video/mp4"))
-            }
-            .setNegativeButton("CANCEL", null)
-            .show()
-    }
-
-    private fun processStemUri(uri: Uri, role: String) {
-        stemStatus.text = "DECODING SONG $role • FLAC / M4A / MP4 / WAV"
-        Thread {
-            try {
-                val input = File(cacheDir, "royal_stem_input_$role.wav")
+                val input = File(cacheDir, "royal_deck_${deck}_ai_input.wav")
                 AudioUriDecoder.decodeToWav(this, uri, input)
-                val bpm = BpmAnalyzer.analyze(input)
-                val output = File(getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir, "RoyalDJ-Stems/Song$role")
+                val output = File(getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir, "RoyalDJ-Stems/Deck$deck")
                 val result = DemucsSeparationService.separateWav(this, input, output) { done, total ->
-                    runOnUiThread { stemStatus.text = "SONG $role AI SEPARATION • $done / $total CHUNKS" }
+                    runOnUiThread { status.text = "DECK $deck • AI SEPARATION $done / $total" }
+                }
+                val players = linkedMapOf<String, ExoPlayer>()
+                result.files.forEach { (name, file) ->
+                    val player = ExoPlayer.Builder(this).build()
+                    player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                    player.prepare()
+                    players[name.lowercase(Locale.US)] = player
                 }
                 runOnUiThread {
-                    if (role == "A") {
-                        separatedVocalFiles = result.files
-                        stemBpmA = bpm.bpm
-                        stemOffsetA = bpm.firstBeatMs
-                    } else {
-                        separatedBeatFiles = result.files
-                        stemBpmB = bpm.bpm
-                        stemOffsetB = bpm.firstBeatMs
-                    }
-                    val roleLabel = if (role == "A") "VOCAL SOURCE A" else "BEAT SOURCE B"
-                    stemStatus.text = "$roleLabel READY • EST. BPM ${"%.1f".format(Locale.US, bpm.bpm)} • ${result.files.size} STEMS"
-                    showStemTracks(result.files)
+                    deckStemStates[deck] = DeckStemState(result.files, players)
+                    processingDecks.remove(deck)
+                    status.text = "DECK $deck READY • VOCAL + INSTRUMENTAL AVAILABLE"
                 }
             } catch (e: Exception) {
-                runOnUiThread { stemStatus.text = "SONG $role FAILED • ${e.message ?: "UNSUPPORTED MEDIA / AI MODEL"}" }
+                runOnUiThread {
+                    processingDecks.remove(deck)
+                    status.text = "DECK $deck AI SPLIT FAILED • ${e.message ?: "CHECK AUDIO / MODEL"}"
+                }
             }
         }.start()
     }
 
-    private fun startAiAutoMix() {
-        val vocals = separatedVocalFiles.entries.firstOrNull { it.key.equals("vocals", true) }?.value
-        val beatNames = listOf("drums", "bass", "other")
-        val beatFiles = beatNames.mapNotNull { wanted ->
-            separatedBeatFiles.entries.firstOrNull { it.key.equals(wanted, true) }?.value
-        }
-        if (vocals == null || beatFiles.size != 3) {
-            stemStatus.text = "FIRST SEPARATE SONG A VOCALS AND SONG B INSTRUMENTAL"
+    private fun setDeckStemMode(isA: Boolean, mode: String) {
+        val deck = if (isA) "A" else "B"
+        val original = if (isA) deckA else deckB
+        val state = deckStemStates[deck]
+        if (mode != "ORIGINAL" && state == null) {
+            status.text = "DECK $deck • TAP AI SPLIT FIRST"
             return
         }
-        autoMixPlayers.forEach { it.release() }
-        autoMixPlayers.clear()
-        val bpmDifference = kotlin.math.abs(stemBpmA - stemBpmB)
-        val targetBpm = maxOf(stemBpmA, stemBpmB)
-        val speedA = (targetBpm / stemBpmA).coerceIn(0.85f, 1.15f)
-        val speedB = (targetBpm / stemBpmB).coerceIn(0.85f, 1.15f)
-        val sources = listOf(vocals) + beatFiles
-        var readyCount = 0
-        var started = false
-        sources.forEachIndexed { index, file ->
-            val player = ExoPlayer.Builder(this).build()
-            autoMixPlayers += player
-            player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-            player.playbackParameters = PlaybackParameters(if (index == 0) speedA else speedB, 1f)
-            player.addListener(object : Player.Listener {
-                override fun onPlaybackStateChanged(state: Int) {
-                    if (state == Player.STATE_READY && !started) {
-                        readyCount++
-                        if (readyCount == sources.size) {
-                            started = true
-                            autoMixPlayers.forEachIndexed { i, p ->
-                                p.seekTo(if (i == 0) stemOffsetA else stemOffsetB)
-                                p.play()
-                            }
-                            stemStatus.text = if (bpmDifference > 18f) {
-                                "AUTO MIX PLAYING • BPM GAP HIGH • APPROXIMATE SYNC"
-                            } else {
-                                "AUTO MIX PLAYING • VOCALS A + INSTRUMENTAL B • ${"%.1f".format(Locale.US, targetBpm)} BPM"
-                            }
-                        }
-                    }
-                }
-                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    stemStatus.text = "AUTO MIX PLAYER ERROR • ${error.errorCodeName}"
-                }
-            })
-            player.prepare()
+        val wasPlaying = deckIsPlaying(isA)
+        val position = deckPosition(isA)
+        if (mode == "ORIGINAL") {
+            state?.players?.values?.forEach { it.pause() }
+            original.seekTo(position)
+            state?.mode = "ORIGINAL"
+            if (wasPlaying && original.mediaItemCount > 0) original.play()
+            applyCrossfade()
+            status.text = "DECK $deck • ORIGINAL TRACK"
+            return
+        }
+        val wanted = if (mode == "VOCAL") listOf("vocals") else listOf("drums", "bass", "other")
+        val selected = wanted.mapNotNull { state?.players?.get(it) }
+        if (selected.size != wanted.size) {
+            status.text = "DECK $deck • REQUIRED AI STEM FILE NOT FOUND"
+            return
+        }
+        original.pause()
+        state!!.players.values.forEach { it.pause(); it.seekTo(position) }
+        state.mode = mode
+        selected.forEach { it.volume = deckVolume(isA); if (wasPlaying) it.play() }
+        status.text = if (mode == "VOCAL") "DECK $deck • VOCAL ONLY" else "DECK $deck • INSTRUMENTAL ONLY"
+    }
+
+    private fun toggleDeckPlayback(isA: Boolean) {
+        val deck = if (isA) "A" else "B"
+        val original = if (isA) deckA else deckB
+        val state = deckStemStates[deck]
+        if (state != null && state.mode != "ORIGINAL") {
+            val active = if (state.mode == "VOCAL") listOfNotNull(state.players["vocals"])
+                else listOfNotNull(state.players["drums"], state.players["bass"], state.players["other"])
+            if (active.any { it.isPlaying }) active.forEach { it.pause() } else active.forEach { it.play() }
+        } else {
+            if (original.isPlaying) original.pause() else if (original.mediaItemCount > 0) original.play()
         }
     }
 
-    private fun showStemTracks(files: Map<String, File>) {
-        stemPlayers.values.forEach { it.release() }
-        stemPlayers.clear()
-        stemTracksContainer.removeAllViews()
-        val volumeBars = linkedMapOf<String, SeekBar>()
-        val muted = linkedSetOf<String>()
-        var soloStem: String? = null
-        files.forEach { (name, file) ->
-            val player = ExoPlayer.Builder(this).build()
-            player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-            player.prepare()
-            stemPlayers[name] = player
-            val row = card()
-            row.addView(txt(name.uppercase(Locale.US), 12f, 0xFFFFC857.toInt(), true))
-            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            controls.addView(btn("▶ PLAY") { player.play() }, LinearLayout.LayoutParams(0, dp(42), 1f))
-            controls.addView(btn("Ⅱ PAUSE") { player.pause() }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(4) })
-            controls.addView(btn("MUTE") {
-                if (muted.contains(name)) muted.remove(name) else muted.add(name)
-                refreshStemVolumes(volumeBars, muted, soloStem)
-            }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(4) })
-            controls.addView(btn("SOLO") {
-                soloStem = if (soloStem == name) null else name
-                refreshStemVolumes(volumeBars, muted, soloStem)
-            }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(4) })
-            row.addView(controls)
-            row.addView(txt("VOLUME", 8f, 0xFFB7B5BC.toInt()).apply { gravity = Gravity.START })
-            val volume = SeekBar(this).apply { max = 100; progress = 100 }
-            volumeBars[name] = volume
-            volume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { refreshStemVolumes(volumeBars, muted, soloStem) }
-                override fun onStartTrackingTouch(s: SeekBar?) {}
-                override fun onStopTrackingTouch(s: SeekBar?) {}
-            })
-            row.addView(volume)
-            stemTracksContainer.addView(row)
-            gap(stemTracksContainer, 7)
+    private fun deckIsPlaying(isA: Boolean): Boolean {
+        val deck = if (isA) "A" else "B"
+        val state = deckStemStates[deck]
+        if (state != null && state.mode != "ORIGINAL") {
+            return if (state.mode == "VOCAL") state.players["vocals"]?.isPlaying == true
+            else listOf("drums", "bass", "other").any { state.players[it]?.isPlaying == true }
         }
-        refreshStemVolumes(volumeBars, muted, soloStem)
+        return (if (isA) deckA else deckB).isPlaying
     }
 
-    private fun refreshStemVolumes(bars: Map<String, SeekBar>, muted: Set<String>, solo: String?) {
-        stemPlayers.forEach { (name, player) ->
-            val audible = !muted.contains(name) && (solo == null || solo == name)
-            player.volume = if (audible) (bars[name]?.progress ?: 100) / 100f else 0f
+    private fun deckPosition(isA: Boolean): Long {
+        val deck = if (isA) "A" else "B"
+        val state = deckStemStates[deck]
+        if (state != null && state.mode != "ORIGINAL") {
+            val key = if (state.mode == "VOCAL") "vocals" else "drums"
+            return state.players[key]?.currentPosition ?: 0L
         }
+        return (if (isA) deckA else deckB).currentPosition
+    }
+
+    private fun seekDeck(isA: Boolean, position: Long) {
+        val deck = if (isA) "A" else "B"
+        val original = if (isA) deckA else deckB
+        original.seekTo(position)
+        deckStemStates[deck]?.players?.values?.forEach { it.seekTo(position) }
+    }
+
+    private fun deckVolume(isA: Boolean): Float {
+        val x = cross / 100f
+        return if (isA) sqrt(1f - x) else sqrt(x)
+    }
+
+    private fun applyDeckVolume(isA: Boolean, volume: Float) {
+        val deck = if (isA) "A" else "B"
+        val original = if (isA) deckA else deckB
+        val state = deckStemStates[deck]
+        if (state == null || state.mode == "ORIGINAL") original.volume = volume
+        state?.players?.values?.forEach { it.volume = volume }
+    }
+
+    private fun clearDeckStemState(isA: Boolean) {
+        val deck = if (isA) "A" else "B"
+        deckStemStates.remove(deck)?.players?.values?.forEach { it.release() }
+        processingDecks.remove(deck)
     }
 
     private fun eqSlider(parent: LinearLayout, title: String): SeekBar {
@@ -404,14 +358,20 @@ class MainActivity : ComponentActivity() {
         c.addView(platter, LinearLayout.LayoutParams(-1, 0, 1f).apply { setMargins(dp(8), dp(4), dp(8), dp(5)) })
         c.addView(btn("＋ LOAD TRACK", true) { if (isA) chooseA.launch(arrayOf("audio/*")) else chooseB.launch(arrayOf("audio/*")) }, LinearLayout.LayoutParams(-1, dp(37)))
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        controls.addView(btn("Ⅱ / ▶") { if (p.isPlaying) p.pause() else if (p.mediaItemCount > 0) p.play() }, LinearLayout.LayoutParams(0, dp(37), 1f).apply { marginEnd = dp(3) })
-        controls.addView(btn("CUE") { if (p.duration > 0) p.seekTo(0) }, LinearLayout.LayoutParams(0, dp(37), 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+        controls.addView(btn("Ⅱ / ▶") { toggleDeckPlayback(isA) }, LinearLayout.LayoutParams(0, dp(37), 1f).apply { marginEnd = dp(3) })
+        controls.addView(btn("CUE") { seekDeck(isA, 0L) }, LinearLayout.LayoutParams(0, dp(37), 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
         controls.addView(btn("SYNC") { beatSync() }, LinearLayout.LayoutParams(0, dp(37), 1f).apply { marginStart = dp(3) })
         c.addView(controls)
+        val aiRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        aiRow.addView(btn("AI SPLIT") { splitDeck(isA) }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginEnd = dp(2) })
+        aiRow.addView(btn("VOCAL") { setDeckStemMode(isA, "VOCAL") }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginHorizontal = dp(2) })
+        aiRow.addView(btn("INSTRUMENT") { setDeckStemMode(isA, "INSTRUMENTAL") }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginHorizontal = dp(2) })
+        aiRow.addView(btn("ORIGINAL") { setDeckStemMode(isA, "ORIGINAL") }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginStart = dp(2) })
+        c.addView(aiRow)
         val seek = SeekBar(this).apply {
             max = 1000
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar?, value: Int, user: Boolean) { if (user && p.duration > 0) p.seekTo(p.duration * value / 1000) }
+                override fun onProgressChanged(s: SeekBar?, value: Int, user: Boolean) { if (user && p.duration > 0) seekDeck(isA, p.duration * value / 1000) }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
@@ -431,6 +391,7 @@ class MainActivity : ComponentActivity() {
     private fun load(p: ExoPlayer, uri: Uri, isA: Boolean) {
         try { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
         stopBeatCut(if (isA) "A" else "B", resumeAtEnd = false, resumePlayback = false)
+        clearDeckStemState(isA)
         if (isA) deckAUri = uri else deckBUri = uri
         p.setMediaItem(MediaItem.fromUri(uri)); p.prepare()
         val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "Audio track loaded"
@@ -471,7 +432,8 @@ class MainActivity : ComponentActivity() {
     private fun applyCrossfade() {
         if (!::deckA.isInitialized || !::deckB.isInitialized) return
         val x = cross / 100f
-        deckA.volume = sqrt(1f - x); deckB.volume = sqrt(x)
+        applyDeckVolume(true, sqrt(1f - x))
+        applyDeckVolume(false, sqrt(x))
     }
     private fun urlDialog() {
         val input = EditText(this).apply { hint = "https://host.com/song.mp3"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
@@ -621,7 +583,7 @@ class MainActivity : ComponentActivity() {
     private fun updateUi() {
         if (!::seekA.isInitialized || isFinishing) return
         listOf(Triple(deckA, seekA, timeA), Triple(deckB, seekB, timeB)).forEach { (p, seek, time) ->
-            if (p.duration > 0) { seek.progress = (p.currentPosition * 1000 / p.duration).toInt().coerceIn(0, 1000); time.text = "${clock(p.currentPosition)} / ${clock(p.duration)}" }
+            if (p.duration > 0) { val pos = if (p === deckA) deckPosition(true) else deckPosition(false); seek.progress = (pos * 1000 / p.duration).toInt().coerceIn(0, 1000); time.text = "${clock(pos)} / ${clock(p.duration)}" }
         }
         seekA.postDelayed({ updateUi() }, 400)
     }
@@ -634,10 +596,8 @@ class MainActivity : ComponentActivity() {
         eqA?.release(); eqB?.release(); bassA?.release(); bassB?.release(); virtualA?.release(); virtualB?.release()
         if (::deckA.isInitialized) deckA.release()
         if (::deckB.isInitialized) deckB.release()
-        stemPlayers.values.forEach { it.release() }
-        stemPlayers.clear()
-        autoMixPlayers.forEach { it.release() }
-        autoMixPlayers.clear()
+        clearDeckStemState(true)
+        clearDeckStemState(false)
         super.onDestroy()
     }
 }
