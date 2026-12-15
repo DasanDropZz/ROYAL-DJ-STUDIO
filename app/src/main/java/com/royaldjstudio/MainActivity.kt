@@ -89,27 +89,36 @@ class MainActivity : ComponentActivity() {
     private fun gap(parent: LinearLayout, h: Int = 6) { parent.addView(View(this), LinearLayout.LayoutParams(1, dp(h))) }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(20)); setBackgroundColor(0xFF0C0D12.toInt()) }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(0xFF07090F.toInt())
+        }
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val rightContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(7), dp(2), dp(2), dp(8)) }
+        val rightScroll = ScrollView(this).apply { isFillViewport = true; addView(rightContent) }
+        root.addView(left, LinearLayout.LayoutParams(0, -1, 1.72f).apply { marginEnd = dp(7) })
+        root.addView(rightScroll, LinearLayout.LayoutParams(0, -1, 1f))
+
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(txt("ROYAL", 12f, 0xFFFFC857.toInt(), true).apply { gravity = Gravity.START })
-        brand.addView(txt("DJ STUDIO", 25f, 0xFFFFE7B2.toInt(), true).apply { gravity = Gravity.START })
+        brand.addView(txt("♛  ROYAL", 13f, 0xFFFFC857.toInt(), true).apply { gravity = Gravity.START })
+        brand.addView(txt("DJ STUDIO  •  PRO MIX CONSOLE", 19f, 0xFFF8F2E7.toInt(), true).apply { gravity = Gravity.START })
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(txt("● PRO MIX", 11f, 0xFF72D69B.toInt(), true))
-        root.addView(header)
-        root.addView(txt("DUAL DECK • LIVE PERFORMANCE CONSOLE", 9f, 0xFF92939C.toInt()).apply { gravity = Gravity.START; setPadding(0, dp(3), 0, dp(10)) })
-        status = txt("READY • LOAD TRACKS TO START", 10f, 0xFFFFD36A.toInt(), true)
-        root.addView(status, LinearLayout.LayoutParams(-1, dp(32)))
+        header.addView(txt("● LIVE DECKS", 10f, 0xFF72E6B0.toInt(), true))
+        left.addView(header)
+        status = txt("READY • LOAD TRACKS TO START", 9f, 0xFFFFD36A.toInt(), true)
+        status.gravity = Gravity.START
+        left.addView(status, LinearLayout.LayoutParams(-1, dp(24)))
 
         val decks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        decks.addView(makeDeck(true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
-        decks.addView(makeDeck(false), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
-        root.addView(decks)
+        decks.addView(makeDeck(true), LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(5) })
+        decks.addView(makeDeck(false), LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(5) })
+        left.addView(decks, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        root.addView(heading("MASTER MIXER"))
-        val mixer = card()
-        mixer.addView(txt("DECK A               CROSSFADER               DECK B", 9f, 0xFFE4D7B9.toInt(), true))
+        left.addView(heading("MASTER MIXER  •  CROSSFADE"))
+        val mixer = card().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        mixer.addView(txt("A", 11f, 0xFF29BFFF.toInt(), true), LinearLayout.LayoutParams(dp(22), dp(36)))
         mixer.addView(SeekBar(this).apply {
             max = 100; progress = 50
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -117,44 +126,41 @@ class MainActivity : ComponentActivity() {
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
-        })
-        root.addView(mixer)
-
-        root.addView(heading("3-BAND EQ • LOW / MID / HIGH"))
-        val eq = card()
-        low = eqSlider(eq, "LOW / BASS")
+        }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        mixer.addView(txt("B", 11f, 0xFFFF4A58.toInt(), true), LinearLayout.LayoutParams(dp(22), dp(36)))
+        left.addView(mixer)
+        val eq = card().apply { orientation = LinearLayout.HORIZONTAL }
+        low = eqSlider(eq, "LOW")
         mid = eqSlider(eq, "MID")
-        high = eqSlider(eq, "HIGH / TREBLE")
-        root.addView(eq)
+        high = eqSlider(eq, "HIGH")
+        left.addView(eq)
 
-        root.addView(heading("DJ PERFORMANCE"))
+        rightContent.addView(txt("DJ PERFORMANCE", 12f, 0xFFFFC857.toInt(), true).apply { gravity = Gravity.START; setPadding(0, 0, 0, dp(5)) })
         val perf1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        perf1.addView(btn("AUTO BEAT SYNC") { beatSync() }, LinearLayout.LayoutParams(0, dp(47), 1f).apply { marginEnd = dp(4) })
-        perf1.addView(btn("SCRATCH / CUE") { scratchMenu() }, LinearLayout.LayoutParams(0, dp(47), 1f).apply { marginStart = dp(4) })
-        root.addView(perf1)
-        gap(root)
+        perf1.addView(btn("⚡ BEAT SYNC") { beatSync() }, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(4) })
+        perf1.addView(btn("SCRATCH / CUE") { scratchMenu() }, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginStart = dp(4) })
+        rightContent.addView(perf1)
+        gap(rightContent, 5)
         val perf2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        perf2.addView(btn("VOICE FX") { voiceFx() }, LinearLayout.LayoutParams(0, dp(47), 1f).apply { marginEnd = dp(4) })
-        recordBtn = btn("● RECORD", true) { toggleRecord() }
-        perf2.addView(recordBtn, LinearLayout.LayoutParams(0, dp(47), 1f).apply { marginStart = dp(4) })
-        root.addView(perf2)
+        perf2.addView(btn("FX / FILTER") { voiceFx() }, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(4) })
+        recordBtn = btn("● REC", true) { toggleRecord() }
+        perf2.addView(recordBtn, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginStart = dp(4) })
+        rightContent.addView(perf2)
 
-        root.addView(heading("MUSIC SOURCE & STEMS"))
+        rightContent.addView(heading("MUSIC SOURCE  •  AI STEMS"))
         val tools = card()
-        tools.addView(btn("＋ OPEN DIRECT AUDIO URL") { urlDialog() }, LinearLayout.LayoutParams(-1, dp(46)))
-        gap(tools)
-        tools.addView(txt("Local storage + direct stream URLs. Common Android codecs: MP3, M4A/AAC, FLAC, WAV, OGG, OPUS. WMA/AIFF support varies by device.", 9f, 0xFFB7B5BC.toInt()))
-        gap(tools)
-        tools.addView(btn("⬇ DOWNLOAD OFFLINE AI MODEL", true) { downloadDemucsModel() }, LinearLayout.LayoutParams(-1, dp(46)))
-        gap(tools)
-        tools.addView(btn("✂ SEPARATE WAV INTO 4 STEMS") { chooseStemInput.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) }, LinearLayout.LayoutParams(-1, dp(46)))
-        stemStatus = txt("AI MODEL NOT DOWNLOADED • FIRST DOWNLOAD ~91 MB", 9f, 0xFFFFD36A.toInt())
-        tools.addView(stemStatus, LinearLayout.LayoutParams(-1, dp(42)))
+        tools.addView(btn("＋ LOAD DIRECT AUDIO URL") { urlDialog() }, LinearLayout.LayoutParams(-1, dp(42)))
+        gap(tools, 5)
+        tools.addView(btn("⬇ DOWNLOAD OFFLINE AI MODEL", true) { downloadDemucsModel() }, LinearLayout.LayoutParams(-1, dp(42)))
+        gap(tools, 5)
+        tools.addView(btn("✂ SEPARATE WAV INTO 4 STEMS") { chooseStemInput.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) }, LinearLayout.LayoutParams(-1, dp(42)))
+        stemStatus = txt("AI MODEL NOT DOWNLOADED • ~91 MB", 8f, 0xFFFFD36A.toInt())
+        tools.addView(stemStatus, LinearLayout.LayoutParams(-1, dp(35)))
         stemTracksContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         tools.addView(stemTracksContainer)
-        root.addView(tools)
-        root.addView(txt("ROYAL DJ STUDIO • BUILT FOR THE MIX", 9f, 0xFF6F707A.toInt()).apply { setPadding(0, dp(15), 0, 0) })
-        setContentView(scroll)
+        rightContent.addView(tools)
+        rightContent.addView(txt("ROYAL DJ STUDIO  •  BUILT FOR THE MIX", 8f, 0xFF777F91.toInt()).apply { setPadding(0, dp(9), 0, 0) })
+        setContentView(root)
         applyCrossfade()
     }
 
@@ -260,16 +266,34 @@ class MainActivity : ComponentActivity() {
 
     private fun makeDeck(isA: Boolean): View {
         val p = if (isA) deckA else deckB
-        val c = card()
-        c.addView(txt(if (isA) "DECK A" else "DECK B", 14f, 0xFFFFC857.toInt(), true))
-        c.addView(txt(if (isA) "PLAYER 01" else "PLAYER 02", 9f, 0xFF898B96.toInt()))
-        c.addView(txt("◉", 58f, 0xFFFFC857.toInt(), true), LinearLayout.LayoutParams(-1, dp(88)))
-        val name = txt("NO TRACK LOADED", 9f, 0xFFE4E0D7.toInt(), true)
+        val accent = if (isA) 0xFF25BFFF.toInt() else 0xFFFF4057.toInt()
+        val c = card().apply { setPadding(dp(8), dp(7), dp(8), dp(7)) }
+        c.background = GradientDrawable().apply {
+            setColor(0xFF10141E.toInt()); cornerRadius = dp(15).toFloat()
+            setStroke(dp(1), accent)
+        }
+        val title = txt(if (isA) "DECK A  •  PLAYER 01" else "DECK B  •  PLAYER 02", 11f, accent, true)
+        c.addView(title, LinearLayout.LayoutParams(-1, dp(24)))
+        val name = txt("NO TRACK LOADED", 9f, 0xFFF2F0E9.toInt(), true)
         if (isA) trackA = name else trackB = name
-        c.addView(name, LinearLayout.LayoutParams(-1, dp(38)))
-        c.addView(btn("＋ LOAD TRACK", true) { if (isA) chooseA.launch(arrayOf("audio/*")) else chooseB.launch(arrayOf("audio/*")) }, LinearLayout.LayoutParams(-1, dp(43)))
-        gap(c)
-        c.addView(btn("▶ PLAY / PAUSE") { if (p.isPlaying) p.pause() else if (p.mediaItemCount > 0) p.play() }, LinearLayout.LayoutParams(-1, dp(43)))
+        c.addView(name, LinearLayout.LayoutParams(-1, dp(30)))
+        val platter = FrameLayout(this).apply {
+            val disc = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF303744.toInt(), 0xFF080A10.toInt(), 0xFF222936.toInt(), 0xFF050609.toInt()))
+            disc.shape = GradientDrawable.OVAL
+            disc.setStroke(dp(3), accent)
+            background = disc
+            val center = txt("♛\nDJ", 20f, 0xFFFFD36A.toInt(), true)
+            center.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF151923.toInt()); setStroke(dp(2), accent) }
+            addView(center, FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER))
+            addView(txt("VINYL  •  33⅓ RPM", 7f, 0xFFB8C0CF.toInt(), true), FrameLayout.LayoutParams(-1, dp(18), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        }
+        c.addView(platter, LinearLayout.LayoutParams(-1, 0, 1f).apply { setMargins(dp(8), dp(4), dp(8), dp(5)) })
+        c.addView(btn("＋ LOAD TRACK", true) { if (isA) chooseA.launch(arrayOf("audio/*")) else chooseB.launch(arrayOf("audio/*")) }, LinearLayout.LayoutParams(-1, dp(37)))
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        controls.addView(btn("Ⅱ / ▶") { if (p.isPlaying) p.pause() else if (p.mediaItemCount > 0) p.play() }, LinearLayout.LayoutParams(0, dp(37), 1f).apply { marginEnd = dp(3) })
+        controls.addView(btn("CUE") { if (p.duration > 0) p.seekTo(0) }, LinearLayout.LayoutParams(0, dp(37), 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+        controls.addView(btn("SYNC") { beatSync() }, LinearLayout.LayoutParams(0, dp(37), 1f).apply { marginStart = dp(3) })
+        c.addView(controls)
         val seek = SeekBar(this).apply {
             max = 1000
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -278,9 +302,10 @@ class MainActivity : ComponentActivity() {
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
         }
-        val time = txt("00:00 / 00:00", 8f, 0xFF9D9EA7.toInt())
+        val time = txt("00:00 / 00:00", 8f, 0xFFB9C2D1.toInt())
         if (isA) { seekA = seek; timeA = time } else { seekB = seek; timeB = time }
-        c.addView(seek); c.addView(time)
+        c.addView(seek)
+        c.addView(time)
         return c
     }
 
