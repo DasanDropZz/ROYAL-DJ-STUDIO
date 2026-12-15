@@ -6,12 +6,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Downloads the official exported HT-Demucs ONNX graph once.
+ * Downloads the CPU-friendly INT8 HT-Demucs ONNX graph once.
  * The graph and its sidecar are kept in app-private storage and are usable offline afterwards.
  */
 object DemucsModelManager {
     private const val BASE = "https://huggingface.co/HRSadeghi/demucs-onnx/resolve/main/"
-    private const val MODEL = "htdemucs_fp16"
+    private const val MODEL = "htdemucs_int8"
     private const val MODEL_FILE = "$MODEL.onnx"
     private const val SIDECAR_FILE = "$MODEL.json"
 
