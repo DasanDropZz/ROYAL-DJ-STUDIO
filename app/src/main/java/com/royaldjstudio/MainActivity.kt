@@ -157,10 +157,10 @@ class MainActivity : ComponentActivity() {
         val tools = card()
         tools.addView(btn("＋ LOAD DIRECT AUDIO URL") { urlDialog() }, LinearLayout.LayoutParams(-1, dp(42)))
         gap(tools, 5)
-        tools.addView(btn("⬇ DOWNLOAD OFFLINE AI MODEL", true) { downloadDemucsModel() }, LinearLayout.LayoutParams(-1, dp(42)))
+        tools.addView(btn("⬇ DOWNLOAD OFFLINE AI MODEL • INT8", true) { downloadDemucsModel() }, LinearLayout.LayoutParams(-1, dp(42)))
         gap(tools, 5)
         tools.addView(btn("✂ SEPARATE WAV INTO 4 STEMS") { chooseStemInput.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) }, LinearLayout.LayoutParams(-1, dp(42)))
-        stemStatus = txt("AI MODEL NOT DOWNLOADED • ~91 MB", 8f, 0xFFFFD36A.toInt())
+        stemStatus = txt("AI MODEL NOT DOWNLOADED • INT8 CPU MODEL ~84 MB", 8f, 0xFFFFD36A.toInt())
         tools.addView(stemStatus, LinearLayout.LayoutParams(-1, dp(35)))
         stemTracksContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         tools.addView(stemTracksContainer)
@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
                         stemStatus.text = if (totalMb > 0) "MODEL DOWNLOAD • $mb / $totalMb MB" else "MODEL DOWNLOAD • $mb MB"
                     }
                 }
-                runOnUiThread { stemStatus.text = "AI MODEL READY • OFFLINE AVAILABLE • ${model.length() / (1024 * 1024)} MB" }
+                runOnUiThread { stemStatus.text = "AI MODEL READY • INT8 CPU • OFFLINE • ${model.length() / (1024 * 1024)} MB" }
             } catch (e: Exception) {
                 runOnUiThread { stemStatus.text = "MODEL DOWNLOAD FAILED • ${e.message ?: "CHECK INTERNET"}" }
             }
