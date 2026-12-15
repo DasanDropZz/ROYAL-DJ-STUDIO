@@ -362,12 +362,17 @@ class MainActivity : ComponentActivity() {
         controls.addView(btn("CUE") { seekDeck(isA, 0L) }, LinearLayout.LayoutParams(0, dp(37), 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
         controls.addView(btn("SYNC") { beatSync() }, LinearLayout.LayoutParams(0, dp(37), 1f).apply { marginStart = dp(3) })
         c.addView(controls)
-        val aiRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        aiRow.addView(btn("AI SPLIT") { splitDeck(isA) }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginEnd = dp(2) })
-        aiRow.addView(btn("VOCAL") { setDeckStemMode(isA, "VOCAL") }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
-        aiRow.addView(btn("INSTRUMENT") { setDeckStemMode(isA, "INSTRUMENTAL") }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
-        aiRow.addView(btn("ORIGINAL") { setDeckStemMode(isA, "ORIGINAL") }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginStart = dp(2) })
-        c.addView(aiRow)
+        val aiSplitRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        aiSplitRow.addView(
+            btn("✦  AI SPLIT  •  SEPARATE VOCAL + INSTRUMENT", true) { splitDeck(isA) },
+            LinearLayout.LayoutParams(-1, dp(38))
+        )
+        c.addView(aiSplitRow)
+        val aiModeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        aiModeRow.addView(btn("VOCAL") { setDeckStemMode(isA, "VOCAL") }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginEnd = dp(3) })
+        aiModeRow.addView(btn("INSTRUMENT") { setDeckStemMode(isA, "INSTRUMENTAL") }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+        aiModeRow.addView(btn("ORIGINAL") { setDeckStemMode(isA, "ORIGINAL") }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { marginStart = dp(3) })
+        c.addView(aiModeRow)
         val seek = SeekBar(this).apply {
             max = 1000
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
