@@ -32,7 +32,7 @@ class PcmBeatCutEngine(private val context: Context) {
             var decoder: MediaCodec? = null
             try {
                 extractor = MediaExtractor()
-                extractor.setDataSource(context, uri, null)
+                if (uri.scheme == "http" || uri.scheme == "https") extractor.setDataSource(uri.toString()) else extractor.setDataSource(context, uri, null)
                 var trackIndex = -1
                 var inputFormat: MediaFormat? = null
                 for (i in 0 until extractor.trackCount) {
