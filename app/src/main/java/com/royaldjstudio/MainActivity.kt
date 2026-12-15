@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
     private var beatCutStartMs = 0L
     private var beatCutIntervalMs = 0L
     private var beatCutActive = false
+    private var beatCutDeck = ""
+    private var beatCutMultiplier = 0
     private val beatCutLoop = object : Runnable {
         override fun run() {
             val player = beatCutPlayer
@@ -181,13 +183,18 @@ class MainActivity : ComponentActivity() {
         perf2.addView(recordBtn, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginStart = dp(4) })
         rightContent.addView(perf2)
         rightContent.addView(heading("BEAT CUT / STUTTER"))
-        val cutRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        rightContent.addView(txt("DECK A", 9f, 0xFF29BFFF.toInt(), true).apply { gravity = Gravity.START })
+        val cutA = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(2, 4, 8, 16).forEach { multiplier ->
-            cutRow.addView(btn("${multiplier}X") { startBeatCut(multiplier) }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(3) })
+            cutA.addView(btn("${multiplier}X") { toggleBeatCut("A", multiplier) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3) })
         }
-        rightContent.addView(cutRow)
-        gap(rightContent, 3)
-        rightContent.addView(btn("■ STOP BEAT CUT") { stopBeatCut() }, LinearLayout.LayoutParams(-1, dp(36)))
+        rightContent.addView(cutA)
+        rightContent.addView(txt("DECK B", 9f, 0xFFFF4057.toInt(), true).apply { gravity = Gravity.START })
+        val cutB = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(2, 4, 8, 16).forEach { multiplier ->
+            cutB.addView(btn("${multiplier}X") { toggleBeatCut("B", multiplier) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3) })
+        }
+        rightContent.addView(cutB)
 
         rightContent.addView(heading("MUSIC SOURCE  •  AI STEMS"))
         val tools = card()
@@ -242,8 +249,7 @@ class MainActivity : ComponentActivity() {
         Thread {
             try {
                 val input = File(cacheDir, "royal_stem_input_$role.wav")
-                contentResolver.openInputStream(uri)?.use { source -> input.outputStream().use { source.copyTo(it) } }
-                    ?: error("Cannot open selected audio")
+                AudioUriDecoder.decodeToWav(this, uri, input)
                 val bpm = BpmAnalyzer.analyze(input)
                 val output = File(getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir, "RoyalDJ-Stems/Song$role")
                 val result = DemucsSeparationService.separateWav(this, input, output) { done, total ->
@@ -500,32 +506,37 @@ class MainActivity : ComponentActivity() {
                 status.text = String.format(Locale.US, "TEMPO MATCHED • %.1f BPM", target)
             }.setNegativeButton("CANCEL", null).show()
     }
-    private fun startBeatCut(multiplier: Int) {
-        val options = arrayOf("DECK A", "DECK B")
-        AlertDialog.Builder(this).setTitle("BEAT CUT ${multiplier}X • SELECT DECK")
-            .setItems(options) { _, which ->
-                val player = if (which == 0) deckA else deckB
-                if (player.mediaItemCount == 0 || player.duration <= 0) {
-                    status.text = "LOAD AND PLAY A TRACK BEFORE BEAT CUT"
-                    return@setItems
-                }
-                val bpm = if (which == 0) bpmA else bpmB
-                // 2X = half-beat repeat, 4X = quarter-beat, 8X = eighth, 16X = sixteenth.
-                beatCutIntervalMs = (60_000.0 / bpm / multiplier).toLong().coerceAtLeast(35L)
-                beatCutStartMs = player.currentPosition
-                beatCutPlayer = player
-                beatCutActive = true
-                beatCutHandler.removeCallbacks(beatCutLoop)
-                beatCutHandler.post(beatCutLoop)
-                status.text = "BEAT CUT ACTIVE • DECK ${if (which == 0) "A" else "B"} • ${multiplier}X • ${beatCutIntervalMs}MS"
-            }.setNegativeButton("CANCEL", null).show()
+    /** Tap the same deck/rate again to stop; another rate switches immediately. */
+    private fun toggleBeatCut(deck: String, multiplier: Int) {
+        if (beatCutActive && beatCutDeck == deck && beatCutMultiplier == multiplier) {
+            stopBeatCut()
+            return
+        }
+        val player = if (deck == "A") deckA else deckB
+        if (player.mediaItemCount == 0 || player.duration <= 0 || !player.isPlaying) {
+            status.text = "PLAY DECK $deck FIRST, THEN TAP ${multiplier}X"
+            return
+        }
+        val bpm = if (deck == "A") bpmA else bpmB
+        // Timing is BPM-derived; Handler + seek remains an approximation, not sample-accurate DSP.
+        beatCutIntervalMs = (60_000.0 / bpm / multiplier).toLong().coerceAtLeast(1L)
+        beatCutStartMs = player.currentPosition
+        beatCutPlayer = player
+        beatCutDeck = deck
+        beatCutMultiplier = multiplier
+        beatCutActive = true
+        beatCutHandler.removeCallbacks(beatCutLoop)
+        beatCutHandler.post(beatCutLoop)
+        status.text = "BEAT CUT ON • DECK $deck • ${multiplier}X • TAP AGAIN TO STOP"
     }
 
     private fun stopBeatCut() {
         beatCutActive = false
         beatCutHandler.removeCallbacks(beatCutLoop)
         beatCutPlayer = null
-        status.text = "BEAT CUT STOPPED"
+        beatCutDeck = ""
+        beatCutMultiplier = 0
+        if (::status.isInitialized && !isFinishing) status.text = "BEAT CUT OFF"
     }
 
     private fun scratchMenu() {
