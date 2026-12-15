@@ -1,5 +1,7 @@
 name: Android Debug APK
 on:
+  pull_request:
+    branches: [ "main" ]
   push:
     branches: [ "main", "feature/offline-demucs-stems" ]
   workflow_dispatch:
