@@ -178,13 +178,13 @@ class MainActivity : ComponentActivity() {
         rightContent.addView(txt("DECK A", 9f, 0xFF29BFFF.toInt(), true).apply { gravity = Gravity.START })
         val cutA = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(2, 4, 8, 16).forEach { multiplier ->
-            cutA.addView(btn("${multiplier}X") { toggleBeatCut("A", multiplier) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3) })
+            cutA.addView(btn("${multiplier} BEAT") { toggleBeatCut("A", multiplier) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3) })
         }
         rightContent.addView(cutA)
         rightContent.addView(txt("DECK B", 9f, 0xFFFF4057.toInt(), true).apply { gravity = Gravity.START })
         val cutB = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf(2, 4, 8, 16).forEach { multiplier ->
-            cutB.addView(btn("${multiplier}X") { toggleBeatCut("B", multiplier) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3) })
+            cutB.addView(btn("${multiplier} BEAT") { toggleBeatCut("B", multiplier) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3) })
         }
         rightContent.addView(cutB)
 
@@ -430,7 +430,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun load(p: ExoPlayer, uri: Uri, isA: Boolean) {
         try { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-        stopBeatCut(if (isA) "A" else "B", resumeAtEnd = false)
+        stopBeatCut(if (isA) "A" else "B", resumeAtEnd = false, resumePlayback = false)
         if (isA) deckAUri = uri else deckBUri = uri
         p.setMediaItem(MediaItem.fromUri(uri)); p.prepare()
         val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "Audio track loaded"
@@ -507,7 +507,7 @@ class MainActivity : ComponentActivity() {
             stopBeatCut(deck, resumeAtEnd = true)
             return
         }
-        if (active != null) stopBeatCut(deck, resumeAtEnd = false)
+        if (active != null) stopBeatCut(deck, resumeAtEnd = false, resumePlayback = false)
 
         val player = if (deck == "A") deckA else deckB
         val uri = if (deck == "A") deckAUri else deckBUri
@@ -520,6 +520,10 @@ class MainActivity : ComponentActivity() {
         val beatMs = 60_000.0 / bpm
         val loopMs = (beatMs * beats).toLong().coerceAtLeast(1L)
         val originalPosition = player.currentPosition.coerceAtLeast(0L)
+        if (originalPosition < loopMs) {
+            status.text = "DECK $deck • WAIT UNTIL $beats BEATS HAVE PLAYED"
+            return
+        }
         // Quantize the loop end to the latest BPM beat boundary (song-time phase origin).
         val loopEnd = ((originalPosition / beatMs).toLong() * beatMs).toLong()
             .coerceIn(1L, player.duration)
@@ -557,10 +561,10 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun stopBeatCut(deck: String, resumeAtEnd: Boolean = true) {
+    private fun stopBeatCut(deck: String, resumeAtEnd: Boolean = true, resumePlayback: Boolean = true) {
         val state = beatLoops.remove(deck) ?: return
         state.engine.stop()
-        if (state.wasPlaying && !isFinishing) {
+        if (state.wasPlaying && resumePlayback && !isFinishing) {
             state.player.seekTo(if (resumeAtEnd) state.endMs else state.originalPositionMs)
             state.player.play()
         }
@@ -623,8 +627,8 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() { super.onResume(); if (::seekA.isInitialized) seekA.post { updateUi() } }
     override fun onDestroy() {
-        stopBeatCut("A", resumeAtEnd = false)
-        stopBeatCut("B", resumeAtEnd = false)
+        stopBeatCut("A", resumeAtEnd = false, resumePlayback = false)
+        stopBeatCut("B", resumeAtEnd = false, resumePlayback = false)
         try { recorder?.stop() } catch (_: Exception) {}
         recorder?.release()
         eqA?.release(); eqB?.release(); bassA?.release(); bassB?.release(); virtualA?.release(); virtualB?.release()
