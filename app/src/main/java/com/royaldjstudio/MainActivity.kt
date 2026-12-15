@@ -223,7 +223,7 @@ class MainActivity : ComponentActivity() {
     private fun applyEq() {
         listOfNotNull(eqA, eqB).forEach { eq ->
             try {
-                for (i in 0 until eq.numberOfBands) {
+                for (i in 0 until eq.numberOfBands.toInt()) {
                     val hz = eq.getCenterFreq(i.toShort()) / 1000
                     val bar = when { hz < 250 -> low; hz < 4000 -> mid; else -> high }
                     val r = eq.bandLevelRange
