@@ -22,4 +22,6 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
+    // ONNX Runtime CPU inference for offline Demucs stem separation.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 }
