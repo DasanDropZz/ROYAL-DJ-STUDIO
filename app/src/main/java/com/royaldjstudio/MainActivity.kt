@@ -130,9 +130,15 @@ class MainActivity : ComponentActivity() {
         mixer.addView(txt("B", 11f, 0xFFFF4A58.toInt(), true), LinearLayout.LayoutParams(dp(22), dp(36)))
         left.addView(mixer)
         val eq = card().apply { orientation = LinearLayout.HORIZONTAL }
-        low = eqSlider(eq, "LOW")
-        mid = eqSlider(eq, "MID")
-        high = eqSlider(eq, "HIGH")
+        val lowCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val midCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val highCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        low = eqSlider(lowCol, "LOW")
+        mid = eqSlider(midCol, "MID")
+        high = eqSlider(highCol, "HIGH")
+        eq.addView(lowCol, LinearLayout.LayoutParams(0, -2, 1f))
+        eq.addView(midCol, LinearLayout.LayoutParams(0, -2, 1f))
+        eq.addView(highCol, LinearLayout.LayoutParams(0, -2, 1f))
         left.addView(eq)
 
         rightContent.addView(txt("DJ PERFORMANCE", 12f, 0xFFFFC857.toInt(), true).apply { gravity = Gravity.START; setPadding(0, 0, 0, dp(5)) })
