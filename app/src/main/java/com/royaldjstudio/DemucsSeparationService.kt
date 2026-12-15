@@ -2,12 +2,12 @@ package com.royaldjstudio
 
 import android.content.Context
 import io.github.hsadeghi.demucs.Separator
+import io.github.hsadeghi.demucs.SessionFactory
 import io.github.hsadeghi.demucs.audio.AudioBuffer
 import io.github.hsadeghi.demucs.audio.SincResampler
 import io.github.hsadeghi.demucs.audio.WavFile
 import io.github.hsadeghi.demucs.audio.WavWriter
 import java.io.File
-import java.nio.file.Path
 
 /**
  * Offline four-stem HT-Demucs runner. Input is currently PCM WAV; compressed audio decoding
@@ -29,7 +29,7 @@ object DemucsSeparationService {
         require(audio.frames() > 0) { "Audio file is empty" }
 
         val options = Separator.Options().apply {
-            session.device = io.github.hsadeghi.demucs.SessionFactory.Device.CPU
+            session.device = SessionFactory.Device.CPU
             batch = 1
             pipeline = false
         }
