@@ -23,8 +23,9 @@ object DemucsSeparationService {
         progress: (Int, Int) -> Unit = { _, _ -> }
     ): Result {
         require(input.isFile) { "Choose an existing WAV file" }
-        val model = DemucsModelManager.modelFile(context)
-        require(model.isFile) { "Download the AI model before separating" }
+        // Always validate both the ONNX graph and its matching sidecar before opening a session.
+        // This also repairs an interrupted / partial first-time model download.
+        val model = DemucsModelManager.ensureModel(context)
         val audio = WavFile.read(input.toPath())
         require(audio.frames() > 0) { "Audio file is empty" }
 
