@@ -30,7 +30,7 @@ record Sidecar(String text) {
     /** The named file, or an empty sidecar if it cannot be read. */
     static Sidecar read(Path path) {
         try {
-            return new Sidecar(Files.readString(path, StandardCharsets.UTF_8));
+            return new Sidecar(new String(Files.readAllBytes(path), StandardCharsets.UTF_8));
         } catch (IOException error) {
             return new Sidecar("");
         }
