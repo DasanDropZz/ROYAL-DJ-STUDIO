@@ -11,6 +11,8 @@ import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Environment
 import android.text.InputType
 import android.view.Gravity
@@ -39,6 +41,22 @@ class MainActivity : ComponentActivity() {
     private var recorder: MediaRecorder? = null
     private var recordFile: File? = null
     private var cross = 50
+    private val beatCutHandler = Handler(Looper.getMainLooper())
+    private var beatCutPlayer: ExoPlayer? = null
+    private var beatCutStartMs = 0L
+    private var beatCutIntervalMs = 0L
+    private var beatCutActive = false
+    private val beatCutLoop = object : Runnable {
+        override fun run() {
+            val player = beatCutPlayer
+            if (!beatCutActive || player == null || player.mediaItemCount == 0) return
+            val end = beatCutStartMs + beatCutIntervalMs
+            if (player.currentPosition >= end || player.currentPosition < beatCutStartMs) {
+                player.seekTo(beatCutStartMs)
+            }
+            beatCutHandler.postDelayed(this, 12L)
+        }
+    }
     private var bpmA = 120f
     private var bpmB = 120f
     private lateinit var status: TextView
@@ -162,6 +180,14 @@ class MainActivity : ComponentActivity() {
         recordBtn = btn("● REC", true) { toggleRecord() }
         perf2.addView(recordBtn, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginStart = dp(4) })
         rightContent.addView(perf2)
+        rightContent.addView(heading("BEAT CUT / STUTTER"))
+        val cutRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(2, 4, 8, 16).forEach { multiplier ->
+            cutRow.addView(btn("${multiplier}X") { startBeatCut(multiplier) }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(3) })
+        }
+        rightContent.addView(cutRow)
+        gap(rightContent, 3)
+        rightContent.addView(btn("■ STOP BEAT CUT") { stopBeatCut() }, LinearLayout.LayoutParams(-1, dp(36)))
 
         rightContent.addView(heading("MUSIC SOURCE  •  AI STEMS"))
         val tools = card()
@@ -474,6 +500,34 @@ class MainActivity : ComponentActivity() {
                 status.text = String.format(Locale.US, "TEMPO MATCHED • %.1f BPM", target)
             }.setNegativeButton("CANCEL", null).show()
     }
+    private fun startBeatCut(multiplier: Int) {
+        val options = arrayOf("DECK A", "DECK B")
+        AlertDialog.Builder(this).setTitle("BEAT CUT ${multiplier}X • SELECT DECK")
+            .setItems(options) { _, which ->
+                val player = if (which == 0) deckA else deckB
+                if (player.mediaItemCount == 0 || player.duration <= 0) {
+                    status.text = "LOAD AND PLAY A TRACK BEFORE BEAT CUT"
+                    return@setItems
+                }
+                val bpm = if (which == 0) bpmA else bpmB
+                // 2X = half-beat repeat, 4X = quarter-beat, 8X = eighth, 16X = sixteenth.
+                beatCutIntervalMs = (60_000.0 / bpm / multiplier).toLong().coerceAtLeast(35L)
+                beatCutStartMs = player.currentPosition
+                beatCutPlayer = player
+                beatCutActive = true
+                beatCutHandler.removeCallbacks(beatCutLoop)
+                beatCutHandler.post(beatCutLoop)
+                status.text = "BEAT CUT ACTIVE • DECK ${if (which == 0) "A" else "B"} • ${multiplier}X • ${beatCutIntervalMs}MS"
+            }.setNegativeButton("CANCEL", null).show()
+    }
+
+    private fun stopBeatCut() {
+        beatCutActive = false
+        beatCutHandler.removeCallbacks(beatCutLoop)
+        beatCutPlayer = null
+        status.text = "BEAT CUT STOPPED"
+    }
+
     private fun scratchMenu() {
         val opts = arrayOf("A • rewind 5 sec", "A • forward 5 sec", "B • rewind 5 sec", "B • forward 5 sec")
         AlertDialog.Builder(this).setTitle("Scratch / Cue").setItems(opts) { _, n ->
@@ -530,6 +584,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() { super.onResume(); if (::seekA.isInitialized) seekA.post { updateUi() } }
     override fun onDestroy() {
+        stopBeatCut()
         try { recorder?.stop() } catch (_: Exception) {}
         recorder?.release()
         eqA?.release(); eqB?.release(); bassA?.release(); bassB?.release(); virtualA?.release(); virtualB?.release()
