@@ -107,36 +107,41 @@ class MainActivity : ComponentActivity() {
     private fun gap(parent: LinearLayout, h: Int = 6) { parent.addView(View(this), LinearLayout.LayoutParams(1, dp(h))) }
 
     private fun buildUi() {
+        // Landscape-first, three-zone DJ console: Deck A | central mixer | Deck B.
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            setBackgroundColor(0xFF07090F.toInt())
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            setBackgroundColor(0xFF070A11.toInt())
         }
-        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val rightContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(7), dp(2), dp(2), dp(8)) }
-        val rightScroll = ScrollView(this).apply { isFillViewport = true; addView(rightContent) }
-        root.addView(left, LinearLayout.LayoutParams(0, -1, 1.72f).apply { marginEnd = dp(7) })
-        root.addView(rightScroll, LinearLayout.LayoutParams(0, -1, 1f))
 
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(txt("♛  ROYAL", 13f, 0xFFFFC857.toInt(), true).apply { gravity = Gravity.START })
-        brand.addView(txt("DJ STUDIO  •  PRO MIX CONSOLE", 19f, 0xFFF8F2E7.toInt(), true).apply { gravity = Gravity.START })
+        brand.addView(txt("♛  ROYAL DJ STUDIO", 18f, 0xFFFFC857.toInt(), true).apply { gravity = Gravity.START })
+        brand.addView(txt("PRO PERFORMANCE CONSOLE     •     DUAL DECK / AI STEM MIXING", 8f, 0xFF8995A8.toInt(), true).apply { gravity = Gravity.START })
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(txt("● LIVE DECKS", 10f, 0xFF72E6B0.toInt(), true))
-        left.addView(header)
-        status = txt("READY • LOAD TRACKS TO START", 9f, 0xFFFFD36A.toInt(), true)
-        status.gravity = Gravity.START
-        left.addView(status, LinearLayout.LayoutParams(-1, dp(24)))
+        header.addView(txt("●  SYSTEM READY", 9f, 0xFF65E6B1.toInt(), true))
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(38)))
 
-        val decks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        decks.addView(makeDeck(true), LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(5) })
-        decks.addView(makeDeck(false), LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(5) })
-        left.addView(decks, LinearLayout.LayoutParams(-1, 0, 1f))
+        status = txt("LOAD TRACKS • MIX • LOOP • PERFORM", 9f, 0xFFFFD36A.toInt(), true).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, 0, 0)
+        }
+        root.addView(status, LinearLayout.LayoutParams(-1, dp(21)))
 
-        left.addView(heading("MASTER MIXER  •  CROSSFADE"))
-        val mixer = card().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        mixer.addView(txt("A", 11f, 0xFF29BFFF.toInt(), true), LinearLayout.LayoutParams(dp(22), dp(36)))
+        val console = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        console.addView(makeDeck(true), LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(7) })
+
+        val mixer = card().apply {
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                setColor(0xFF171B25.toInt()); cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), 0xFFFFC857.toInt())
+            }
+        }
+        mixer.addView(txt("ROYAL", 13f, 0xFFFFC857.toInt(), true), LinearLayout.LayoutParams(-1, dp(25)))
+        mixer.addView(txt("MASTER MIX", 8f, 0xFF9AA6B8.toInt(), true), LinearLayout.LayoutParams(-1, dp(17)))
+        mixer.addView(txt("CROSSFADER", 8f, 0xFFE7D6B4.toInt(), true), LinearLayout.LayoutParams(-1, dp(20)))
+        mixer.addView(txt("A", 9f, 0xFF29BFFF.toInt(), true))
         mixer.addView(SeekBar(this).apply {
             max = 100; progress = 50
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -144,50 +149,39 @@ class MainActivity : ComponentActivity() {
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
-        }, LinearLayout.LayoutParams(0, dp(40), 1f))
-        mixer.addView(txt("B", 11f, 0xFFFF4A58.toInt(), true), LinearLayout.LayoutParams(dp(22), dp(36)))
-        left.addView(mixer)
-        val eq = card().apply { orientation = LinearLayout.HORIZONTAL }
-        val lowCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val midCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val highCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        low = eqSlider(lowCol, "LOW")
-        mid = eqSlider(midCol, "MID")
-        high = eqSlider(highCol, "HIGH")
-        eq.addView(lowCol, LinearLayout.LayoutParams(0, -2, 1f))
-        eq.addView(midCol, LinearLayout.LayoutParams(0, -2, 1f))
-        eq.addView(highCol, LinearLayout.LayoutParams(0, -2, 1f))
-        left.addView(eq)
+        }, LinearLayout.LayoutParams(-1, dp(34)))
+        mixer.addView(txt("B", 9f, 0xFFFF4057.toInt(), true))
+        mixer.addView(View(this), LinearLayout.LayoutParams(1, dp(5)))
+        low = eqSlider(mixer, "LOW")
+        mid = eqSlider(mixer, "MID")
+        high = eqSlider(mixer, "HIGH")
+        mixer.addView(txt("MASTER EQ", 8f, 0xFF9AA6B8.toInt(), true), LinearLayout.LayoutParams(-1, dp(20)))
+        console.addView(mixer, LinearLayout.LayoutParams(dp(150), -1).apply { marginStart = dp(1); marginEnd = dp(1) })
+        console.addView(makeDeck(false), LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(7) })
+        root.addView(console, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        rightContent.addView(txt("DJ PERFORMANCE", 12f, 0xFFFFC857.toInt(), true).apply { gravity = Gravity.START; setPadding(0, 0, 0, dp(5)) })
-        val perf1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        perf1.addView(btn("⚡ BEAT SYNC") { beatSync() }, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(4) })
-        perf1.addView(btn("SCRATCH / CUE") { scratchMenu() }, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginStart = dp(4) })
-        rightContent.addView(perf1)
-        gap(rightContent, 5)
-        val perf2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        perf2.addView(btn("FX / FILTER") { voiceFx() }, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(4) })
+        val performance = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, 0)
+        }
+        val perfScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(performance)
+        }
+        performance.addView(btn("⚡ BEAT SYNC") { beatSync() }, LinearLayout.LayoutParams(dp(112), dp(39)).apply { marginEnd = dp(5) })
+        performance.addView(btn("SCRATCH / CUE") { scratchMenu() }, LinearLayout.LayoutParams(dp(112), dp(39)).apply { marginEnd = dp(5) })
+        performance.addView(btn("VOICE FX / FILTER") { voiceFx() }, LinearLayout.LayoutParams(dp(112), dp(39)).apply { marginEnd = dp(5) })
         recordBtn = btn("● REC", true) { toggleRecord() }
-        perf2.addView(recordBtn, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginStart = dp(4) })
-        rightContent.addView(perf2)
-        rightContent.addView(heading("PRO BEAT LOOP • 2 / 4 / 8 / 16 BEATS"))
-        rightContent.addView(txt("DECK A", 9f, 0xFF29BFFF.toInt(), true).apply { gravity = Gravity.START })
-        val cutA = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf(2, 4, 8, 16).forEach { multiplier ->
-            cutA.addView(btn("${multiplier} BEAT") { toggleBeatCut("A", multiplier) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3) })
+        performance.addView(recordBtn, LinearLayout.LayoutParams(dp(100), dp(39)).apply { marginEnd = dp(8) })
+        listOf("A" to "DECK A", "B" to "DECK B").forEach { (deck, label) ->
+            performance.addView(txt("$label LOOP", 8f, if (deck == "A") 0xFF29BFFF.toInt() else 0xFFFF4057.toInt(), true), LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(5) })
+            listOf(2, 4, 8, 16).forEach { beats ->
+                performance.addView(btn("$beats BEAT") { toggleBeatCut(deck, beats) }, LinearLayout.LayoutParams(dp(70), dp(39)).apply { marginEnd = dp(4) })
+            }
         }
-        rightContent.addView(cutA)
-        rightContent.addView(txt("DECK B", 9f, 0xFFFF4057.toInt(), true).apply { gravity = Gravity.START })
-        val cutB = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf(2, 4, 8, 16).forEach { multiplier ->
-            cutB.addView(btn("${multiplier} BEAT") { toggleBeatCut("B", multiplier) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3) })
-        }
-        rightContent.addView(cutB)
-
-        rightContent.addView(heading("MUSIC SOURCE"))
-        rightContent.addView(btn("＋ LOAD DIRECT AUDIO URL") { urlDialog() }, LinearLayout.LayoutParams(-1, dp(42)))
-        rightContent.addView(txt("AI VOCAL / INSTRUMENT SPLIT IS BUILT INTO EACH DECK", 8f, 0xFFFFD36A.toInt()))
-        rightContent.addView(txt("ROYAL DJ STUDIO  •  BUILT FOR THE MIX", 8f, 0xFF777F91.toInt()).apply { setPadding(0, dp(9), 0, 0) })
+        performance.addView(btn("＋ AUDIO URL") { urlDialog() }, LinearLayout.LayoutParams(dp(110), dp(39)).apply { marginStart = dp(4) })
+        root.addView(perfScroll, LinearLayout.LayoutParams(-1, dp(48)))
         setContentView(root)
         applyCrossfade()
     }
