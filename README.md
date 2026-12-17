@@ -1,24 +1,22 @@
-# ROYAL DJ STUDIO
+# ROYAL RAVE DJ
 
-Android DJ mixing app starter.
+A fresh Android-native project for a futuristic rave-style automatic DJ mixer.
 
-## First milestone
-- Dual Deck A/B playback
-- Local audio picker
-- Play/pause on each deck
-- Crossfader
-- Basic device Equalizer bass control
+## First build milestone
+- New neon rave console UI
+- Dual deck local audio import
+- Independent deck playback
+- Crossfader controlling both deck volumes
+- GitHub Actions debug APK build
 
-## Planned
-- Auto Beat Sync and BPM detection
-- Scratch / jog-wheel gestures
-- Mixed-output recording
-- Voice effects
-- 5-stem separation (Vocals, Drums, Bass, Melody, Other)
-- Broader codec support
+## Planned audio engine milestones
+- BPM and beat-grid analysis
+- Phrase-aware 4/8/16/32 beat transitions
+- Beat-synced auto cut and overlap selection
+- Intelligent EQ / bass handoff
+- Continuous playlist mixing
 
-## Formats
-Playback uses Android Media3/platform decoders. Common formats such as MP3, M4A/AAC, WAV, OGG and FLAC may work depending on the Android device and codec. WMA, AIFF, AMR and less common codecs are not guaranteed. This initial project does not bundle FFmpeg.
+The first milestone is a functional app foundation. Beat detection and automatic phrase matching are planned engine work and are not represented as completed yet.
 
 ## Build
-The GitHub Actions workflow builds a debug APK and publishes it as a workflow artifact.
+GitHub Actions builds a debug APK on pushes to main and manual workflow dispatch.

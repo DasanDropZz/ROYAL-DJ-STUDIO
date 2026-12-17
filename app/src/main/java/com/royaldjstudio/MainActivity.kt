@@ -1,332 +1,198 @@
 package com.royaldjstudio
 
-import android.Manifest
-import android.app.AlertDialog
-import android.content.pm.PackageManager
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.media.MediaRecorder
-import android.media.audiofx.BassBoost
-import android.media.audiofx.Equalizer
-import android.media.audiofx.Virtualizer
 import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
-import android.text.InputType
-import android.view.Gravity
-import android.view.View
-import android.widget.*
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackParameters
-import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import java.io.File
-import java.util.Locale
-import kotlin.math.sqrt
+
+private val Night = Color(0xFF080812)
+private val Panel = Color(0xFF141426)
+private val Purple = Color(0xFFB34DFF)
+private val Cyan = Color(0xFF38DFFF)
+private val Muted = Color(0xFF9292AD)
 
 class MainActivity : ComponentActivity() {
-    private lateinit var deckA: ExoPlayer
-    private lateinit var deckB: ExoPlayer
-    private var eqA: Equalizer? = null
-    private var eqB: Equalizer? = null
-    private var bassA: BassBoost? = null
-    private var bassB: BassBoost? = null
-    private var virtualA: Virtualizer? = null
-    private var virtualB: Virtualizer? = null
-    private var recorder: MediaRecorder? = null
-    private var recordFile: File? = null
-    private var cross = 50
-    private var bpmA = 120f
-    private var bpmB = 120f
-    private lateinit var status: TextView
-    private lateinit var trackA: TextView
-    private lateinit var trackB: TextView
-    private lateinit var seekA: SeekBar
-    private lateinit var seekB: SeekBar
-    private lateinit var timeA: TextView
-    private lateinit var timeB: TextView
-    private lateinit var low: SeekBar
-    private lateinit var mid: SeekBar
-    private lateinit var high: SeekBar
-    private lateinit var recordBtn: Button
-
-    private val chooseA = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { load(deckA, it, true) } }
-    private val chooseB = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { load(deckB, it, false) } }
-    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) startRecording() else status.text = "Microphone permission denied" }
+    private var deckA: ExoPlayer? = null
+    private var deckB: ExoPlayer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = 0xFF0C0D12.toInt()
-        window.navigationBarColor = 0xFF0C0D12.toInt()
         deckA = ExoPlayer.Builder(this).build()
         deckB = ExoPlayer.Builder(this).build()
-        buildUi()
-        deckA.addListener(playerListener(true))
-        deckB.addListener(playerListener(false))
-    }
-
-    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-    private fun panel() = GradientDrawable().apply { setColor(0xFF1B1D25.toInt()); cornerRadius = dp(17).toFloat(); setStroke(dp(1), 0xFF6B542D.toInt()) }
-    private fun txt(s: String, size: Float = 12f, color: Int = 0xFFF5F0E5.toInt(), bold: Boolean = false) = TextView(this).apply {
-        text = s; textSize = size; setTextColor(color); gravity = Gravity.CENTER
-        if (bold) setTypeface(null, Typeface.BOLD)
-    }
-    private fun btn(s: String, gold: Boolean = false, action: () -> Unit) = Button(this).apply {
-        text = s; textSize = 11f; isAllCaps = false
-        setTextColor(if (gold) 0xFF17130B.toInt() else 0xFFFFD36A.toInt())
-        background = GradientDrawable().apply { setColor(if (gold) 0xFFFFC857.toInt() else 0xFF30323B.toInt()); cornerRadius = dp(11).toFloat(); if (!gold) setStroke(dp(1), 0xFF756039.toInt()) }
-        setOnClickListener { action() }
-    }
-    private fun card() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = panel(); setPadding(dp(11), dp(11), dp(11), dp(11)) }
-    private fun heading(s: String) = txt(s, 11f, 0xFFFFC857.toInt(), true).apply { gravity = Gravity.START; setPadding(dp(3), dp(14), 0, dp(7)) }
-    private fun gap(parent: LinearLayout, h: Int = 6) { parent.addView(View(this), LinearLayout.LayoutParams(1, dp(h))) }
-
-    private fun buildUi() {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(20)); setBackgroundColor(0xFF0C0D12.toInt()) }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(txt("ROYAL", 12f, 0xFFFFC857.toInt(), true).apply { gravity = Gravity.START })
-        brand.addView(txt("DJ STUDIO", 25f, 0xFFFFE7B2.toInt(), true).apply { gravity = Gravity.START })
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(txt("● PRO MIX", 11f, 0xFF72D69B.toInt(), true))
-        root.addView(header)
-        root.addView(txt("DUAL DECK • LIVE PERFORMANCE CONSOLE", 9f, 0xFF92939C.toInt()).apply { gravity = Gravity.START; setPadding(0, dp(3), 0, dp(10)) })
-        status = txt("READY • LOAD TRACKS TO START", 10f, 0xFFFFD36A.toInt(), true)
-        root.addView(status, LinearLayout.LayoutParams(-1, dp(32)))
-
-        val decks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        decks.addView(makeDeck(true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
-        decks.addView(makeDeck(false), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
-        root.addView(decks)
-
-        root.addView(heading("MASTER MIXER"))
-        val mixer = card()
-        mixer.addView(txt("DECK A               CROSSFADER               DECK B", 9f, 0xFFE4D7B9.toInt(), true))
-        mixer.addView(SeekBar(this).apply {
-            max = 100; progress = 50
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { cross = p; applyCrossfade() }
-                override fun onStartTrackingTouch(s: SeekBar?) {}
-                override fun onStopTrackingTouch(s: SeekBar?) {}
-            })
-        })
-        root.addView(mixer)
-
-        root.addView(heading("3-BAND EQ • LOW / MID / HIGH"))
-        val eq = card()
-        low = eqSlider(eq, "LOW / BASS")
-        mid = eqSlider(eq, "MID")
-        high = eqSlider(eq, "HIGH / TREBLE")
-        root.addView(eq)
-
-        root.addView(heading("DJ PERFORMANCE"))
-        val perf1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        perf1.addView(btn("AUTO BEAT SYNC") { beatSync() }, LinearLayout.LayoutParams(0, dp(47), 1f).apply { marginEnd = dp(4) })
-        perf1.addView(btn("SCRATCH / CUE") { scratchMenu() }, LinearLayout.LayoutParams(0, dp(47), 1f).apply { marginStart = dp(4) })
-        root.addView(perf1)
-        gap(root)
-        val perf2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        perf2.addView(btn("VOICE FX") { voiceFx() }, LinearLayout.LayoutParams(0, dp(47), 1f).apply { marginEnd = dp(4) })
-        recordBtn = btn("● RECORD", true) { toggleRecord() }
-        perf2.addView(recordBtn, LinearLayout.LayoutParams(0, dp(47), 1f).apply { marginStart = dp(4) })
-        root.addView(perf2)
-
-        root.addView(heading("MUSIC SOURCE & STEMS"))
-        val tools = card()
-        tools.addView(btn("＋ OPEN DIRECT AUDIO URL") { urlDialog() }, LinearLayout.LayoutParams(-1, dp(46)))
-        gap(tools)
-        tools.addView(txt("Local storage + direct stream URLs. Common Android codecs: MP3, M4A/AAC, FLAC, WAV, OGG, OPUS. WMA/AIFF support varies by device.", 9f, 0xFFB7B5BC.toInt()))
-        gap(tools)
-        tools.addView(btn("VOCALS • DRUMS • BASS • MELODY • OTHER") {
-            AlertDialog.Builder(this).setTitle("5-Stem Separation")
-                .setMessage("The 5-stem workflow is planned, but actual AI separation needs a bundled/licensed model or a processing server. It is not active in this APK yet; this button does not pretend to separate audio.")
-                .setPositiveButton("OK", null).show()
-        }, LinearLayout.LayoutParams(-1, dp(48)))
-        root.addView(tools)
-        root.addView(txt("ROYAL DJ STUDIO • BUILT FOR THE MIX", 9f, 0xFF6F707A.toInt()).apply { setPadding(0, dp(15), 0, 0) })
-        setContentView(scroll)
-        applyCrossfade()
-    }
-
-    private fun eqSlider(parent: LinearLayout, title: String): SeekBar {
-        parent.addView(txt(title, 9f, 0xFFE1D4B6.toInt(), true).apply { gravity = Gravity.START })
-        return SeekBar(this).apply {
-            max = 100; progress = 50
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { applyEq() }
-                override fun onStartTrackingTouch(s: SeekBar?) {}
-                override fun onStopTrackingTouch(s: SeekBar?) {}
-            })
-            parent.addView(this)
-        }
-    }
-
-    private fun makeDeck(isA: Boolean): View {
-        val p = if (isA) deckA else deckB
-        val c = card()
-        c.addView(txt(if (isA) "DECK A" else "DECK B", 14f, 0xFFFFC857.toInt(), true))
-        c.addView(txt(if (isA) "PLAYER 01" else "PLAYER 02", 9f, 0xFF898B96.toInt()))
-        c.addView(txt("◉", 58f, 0xFFFFC857.toInt(), true), LinearLayout.LayoutParams(-1, dp(88)))
-        val name = txt("NO TRACK LOADED", 9f, 0xFFE4E0D7.toInt(), true)
-        if (isA) trackA = name else trackB = name
-        c.addView(name, LinearLayout.LayoutParams(-1, dp(38)))
-        c.addView(btn("＋ LOAD TRACK", true) { if (isA) chooseA.launch(arrayOf("audio/*")) else chooseB.launch(arrayOf("audio/*")) }, LinearLayout.LayoutParams(-1, dp(43)))
-        gap(c)
-        c.addView(btn("▶ PLAY / PAUSE") { if (p.isPlaying) p.pause() else if (p.mediaItemCount > 0) p.play() }, LinearLayout.LayoutParams(-1, dp(43)))
-        val seek = SeekBar(this).apply {
-            max = 1000
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar?, value: Int, user: Boolean) { if (user && p.duration > 0) p.seekTo(p.duration * value / 1000) }
-                override fun onStartTrackingTouch(s: SeekBar?) {}
-                override fun onStopTrackingTouch(s: SeekBar?) {}
-            })
-        }
-        val time = txt("00:00 / 00:00", 8f, 0xFF9D9EA7.toInt())
-        if (isA) { seekA = seek; timeA = time } else { seekB = seek; timeB = time }
-        c.addView(seek); c.addView(time)
-        return c
-    }
-
-    private fun playerListener(isA: Boolean) = object : Player.Listener {
-        override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_READY) status.text = if (isA) "DECK A READY" else "DECK B READY"
-        }
-    }
-    private fun load(p: ExoPlayer, uri: Uri, isA: Boolean) {
-        try { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-        p.setMediaItem(MediaItem.fromUri(uri)); p.prepare()
-        val name = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "Audio track loaded"
-        (if (isA) trackA else trackB).text = name
-        status.text = if (isA) "DECK A LOADED" else "DECK B LOADED"
-        attachEffects(p, isA)
-    }
-    private fun attachEffects(p: ExoPlayer, isA: Boolean) {
-        try {
-            if (isA) {
-                eqA?.release(); bassA?.release(); virtualA?.release()
-                eqA = Equalizer(0, p.audioSessionId).apply { enabled = true }
-                bassA = BassBoost(0, p.audioSessionId).apply { enabled = true }
-                virtualA = Virtualizer(0, p.audioSessionId).apply { enabled = true }
-            } else {
-                eqB?.release(); bassB?.release(); virtualB?.release()
-                eqB = Equalizer(0, p.audioSessionId).apply { enabled = true }
-                bassB = BassBoost(0, p.audioSessionId).apply { enabled = true }
-                virtualB = Virtualizer(0, p.audioSessionId).apply { enabled = true }
-            }
-            applyEq()
-        } catch (_: Exception) { status.text = "TRACK LOADED • DEVICE FX LIMITED" }
-    }
-    private fun applyEq() {
-        listOfNotNull(eqA, eqB).forEach { eq ->
-            try {
-                for (i in 0 until eq.numberOfBands.toInt()) {
-                    val hz = eq.getCenterFreq(i.toShort()) / 1000
-                    val bar = when { hz < 250 -> low; hz < 4000 -> mid; else -> high }
-                    val r = eq.bandLevelRange
-                    eq.setBandLevel(i.toShort(), (r[0] + (r[1] - r[0]) * bar.progress / 100).toShort())
+        setContent {
+            var trackA by remember { mutableStateOf("LOAD TRACK A") }
+            var trackB by remember { mutableStateOf("LOAD TRACK B") }
+            var uriA by remember { mutableStateOf<Uri?>(null) }
+            var uriB by remember { mutableStateOf<Uri?>(null) }
+            var crossfade by remember { mutableFloatStateOf(0.5f) }
+            var autoDj by remember { mutableStateOf(false) }
+            var playingA by remember { mutableStateOf(false) }
+            var playingB by remember { mutableStateOf(false) }
+            val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                uri?.let {
+                    contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    uriA = it
+                    trackA = it.lastPathSegment?.substringAfterLast('/') ?: "TRACK A"
+                    deckA?.setMediaItem(MediaItem.fromUri(it)); deckA?.prepare()
                 }
-            } catch (_: Exception) {}
-        }
-        val strength = (low.progress * 10).coerceIn(0, 1000).toShort()
-        listOfNotNull(bassA, bassB).forEach { try { it.setStrength(strength) } catch (_: Exception) {} }
-    }
-    private fun applyCrossfade() {
-        if (!::deckA.isInitialized || !::deckB.isInitialized) return
-        val x = cross / 100f
-        deckA.volume = sqrt(1f - x); deckB.volume = sqrt(x)
-    }
-    private fun urlDialog() {
-        val input = EditText(this).apply { hint = "https://host.com/song.mp3"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
-        AlertDialog.Builder(this).setTitle("Direct audio stream URL").setView(input)
-            .setPositiveButton("LOAD DECK A") { _, _ -> openUrl(input.text.toString(), true) }
-            .setNeutralButton("LOAD DECK B") { _, _ -> openUrl(input.text.toString(), false) }
-            .setNegativeButton("CANCEL", null).show()
-    }
-    private fun openUrl(value: String, isA: Boolean) {
-        val u = value.trim()
-        if (!u.startsWith("http://") && !u.startsWith("https://")) { status.text = "ENTER A VALID DIRECT AUDIO URL"; return }
-        load(if (isA) deckA else deckB, Uri.parse(u), isA)
-    }
-    private fun beatSync() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), 0) }
-        val x = EditText(this).apply { hint = "Deck A BPM"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText(bpmA.toString()) }
-        val y = EditText(this).apply { hint = "Deck B BPM"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setText(bpmB.toString()) }
-        box.addView(x); box.addView(y)
-        AlertDialog.Builder(this).setTitle("Auto Beat Sync • BPM").setView(box)
-            .setPositiveButton("SYNC") { _, _ ->
-                bpmA = x.text.toString().toFloatOrNull()?.coerceIn(60f, 200f) ?: 120f
-                bpmB = y.text.toString().toFloatOrNull()?.coerceIn(60f, 200f) ?: 120f
-                val target = maxOf(bpmA, bpmB)
-                deckA.playbackParameters = PlaybackParameters(target / bpmA)
-                deckB.playbackParameters = PlaybackParameters(target / bpmB)
-                status.text = String.format(Locale.US, "TEMPO MATCHED • %.1f BPM", target)
-            }.setNegativeButton("CANCEL", null).show()
-    }
-    private fun scratchMenu() {
-        val opts = arrayOf("A • rewind 5 sec", "A • forward 5 sec", "B • rewind 5 sec", "B • forward 5 sec")
-        AlertDialog.Builder(this).setTitle("Scratch / Cue").setItems(opts) { _, n ->
-            val p = if (n < 2) deckA else deckB
-            if (p.duration > 0) p.seekTo((p.currentPosition + if (n % 2 == 0) -5000 else 5000).coerceIn(0L, p.duration))
-        }.show()
-    }
-    private fun voiceFx() {
-        val opts = arrayOf("Normal", "Bass Punch", "Wide Stereo")
-        AlertDialog.Builder(this).setTitle("Voice / Audio FX").setItems(opts) { _, n ->
-            listOfNotNull(bassA, bassB).forEach { try { it.setStrength((if (n == 1) 900 else 0).toShort()) } catch (_: Exception) {} }
-            listOfNotNull(virtualA, virtualB).forEach { try { it.setStrength((if (n == 2) 900 else 0).toShort()) } catch (_: Exception) {} }
-            status.text = "AUDIO FX • ${opts[n].uppercase(Locale.US)}"
-        }.show()
-    }
-    private fun toggleRecord() {
-        if (recorder != null) { stopRecord(); return }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            micPermission.launch(Manifest.permission.RECORD_AUDIO); return
-        }
-        startRecording()
-    }
-    private fun startRecording() {
-        try {
-            val dir = getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: filesDir
-            recordFile = File(dir, "RoyalDJ-${System.currentTimeMillis()}.m4a")
-            @Suppress("DEPRECATION")
-            recorder = MediaRecorder().apply {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
-                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                setOutputFile(recordFile!!.absolutePath)
-                prepare(); start()
             }
-            recordBtn.text = "■ STOP RECORDING"
-            status.text = "MIC RECORDING • SAVING M4A IN APP MUSIC"
-        } catch (e: Exception) {
-            recorder?.release(); recorder = null
-            status.text = "RECORD ERROR: ${e.message ?: "MIC UNAVAILABLE"}"
+            val pickerB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                uri?.let {
+                    contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    uriB = it
+                    trackB = it.lastPathSegment?.substringAfterLast('/') ?: "TRACK B"
+                    deckB?.setMediaItem(MediaItem.fromUri(it)); deckB?.prepare()
+                }
+            }
+            LaunchedEffect(crossfade) {
+                deckA?.volume = (1f - crossfade).coerceIn(0f, 1f)
+                deckB?.volume = crossfade.coerceIn(0f, 1f)
+            }
+            MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = Purple)) {
+                RaveScreen(
+                    trackA, trackB, crossfade, autoDj, playingA, playingB,
+                    onLoadA = { pickerA.launch(arrayOf("audio/*")) },
+                    onLoadB = { pickerB.launch(arrayOf("audio/*")) },
+                    onCrossfade = { crossfade = it },
+                    onAutoDj = { autoDj = it },
+                    onPlayA = { if (uriA != null) { if (deckA?.isPlaying == true) { deckA?.pause(); playingA = false } else { deckA?.play(); playingA = true } } },
+                    onPlayB = { if (uriB != null) { if (deckB?.isPlaying == true) { deckB?.pause(); playingB = false } else { deckB?.play(); playingB = true } } }
+                )
+            }
         }
     }
-    private fun stopRecord() {
-        try { recorder?.stop(); status.text = "RECORD SAVED • ${recordFile?.name ?: "M4A"}" }
-        catch (_: Exception) { status.text = "RECORD TOO SHORT • DISCARDED" }
-        recorder?.release(); recorder = null; recordBtn.text = "● RECORD"
-    }
-    private fun clock(ms: Long) = String.format(Locale.US, "%02d:%02d", ms / 60000, (ms / 1000) % 60)
-    private fun updateUi() {
-        if (!::seekA.isInitialized || isFinishing) return
-        listOf(Triple(deckA, seekA, timeA), Triple(deckB, seekB, timeB)).forEach { (p, seek, time) ->
-            if (p.duration > 0) { seek.progress = (p.currentPosition * 1000 / p.duration).toInt().coerceIn(0, 1000); time.text = "${clock(p.currentPosition)} / ${clock(p.duration)}" }
-        }
-        seekA.postDelayed({ updateUi() }, 400)
-    }
-    override fun onResume() { super.onResume(); if (::seekA.isInitialized) seekA.post { updateUi() } }
+
     override fun onDestroy() {
-        try { recorder?.stop() } catch (_: Exception) {}
-        recorder?.release()
-        eqA?.release(); eqB?.release(); bassA?.release(); bassB?.release(); virtualA?.release(); virtualB?.release()
-        if (::deckA.isInitialized) deckA.release()
-        if (::deckB.isInitialized) deckB.release()
+        deckA?.release()
+        deckB?.release()
+        deckA = null
+        deckB = null
         super.onDestroy()
+    }
+}
+
+@Composable
+private fun RaveScreen(
+    trackA: String, trackB: String, crossfade: Float, autoDj: Boolean,
+    playingA: Boolean, playingB: Boolean,
+    onLoadA: () -> Unit, onLoadB: () -> Unit, onCrossfade: (Float) -> Unit,
+    onAutoDj: (Boolean) -> Unit, onPlayA: () -> Unit, onPlayB: () -> Unit
+) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF100B25), Night, Color(0xFF080D1A))))) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Text("ROYAL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
+                    Text("RAVE DJ", color = Purple, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("LIVE MIX ENGINE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("MOBILE EDITION", color = Muted, fontSize = 9.sp)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DeckCard("DECK A", "A", trackA, playingA, Cyan, onLoadA, onPlayA, Modifier.weight(1f))
+                DeckCard("DECK B", "B", trackB, playingB, Purple, onLoadB, onPlayB, Modifier.weight(1f))
+            }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF201538), Color(0xFF101B2D))))
+                    .border(1.dp, Purple.copy(alpha = 0.45f), RoundedCornerShape(22.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("BEAT VISUALIZER", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("WAITING FOR AUDIO", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                Row(Modifier.fillMaxWidth().height(74.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val heights = listOf(14,25,39,21,51,32,62,27,45,18,56,35,68,30,48,20,58,37,25,49,17,61,33,44,22,54,29,65,35,19,47,27,57,38,21,50,30,63,24,43)
+                    heights.forEachIndexed { i, h ->
+                        Box(Modifier.weight(1f).height(h.dp).clip(RoundedCornerShape(4.dp)).background(if (i % 2 == 0) Cyan.copy(alpha = .85f) else Purple.copy(alpha = .9f)))
+                    }
+                }
+                Text("Waveform preview • Beat analysis engine is the next build milestone", color = Muted, fontSize = 10.sp)
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("CROSSFADER", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                    Text("${((1f-crossfade)*100).toInt()} : ${(crossfade*100).toInt()}", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Slider(value = crossfade, onValueChange = onCrossfade, colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Purple, inactiveTrackColor = Color(0xFF34344C)))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("DECK A", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("DECK B", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(if (autoDj) Brush.horizontalGradient(listOf(Color(0xFF51218B), Color(0xFF123B59))) else Brush.horizontalGradient(listOf(Color(0xFF21152F), Color(0xFF182338))))
+                    .border(1.dp, if (autoDj) Cyan else Purple.copy(alpha = .4f), RoundedCornerShape(18.dp))
+                    .clickable { onAutoDj(!autoDj) }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("AI AUTO DJ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp, letterSpacing = 1.sp)
+                    Text(if (autoDj) "AUTO MODE SELECTED • ENGINE IN DEVELOPMENT" else "SMART CUT + BEAT SYNC + TRANSITIONS", color = Muted, fontSize = 9.sp)
+                }
+                Box(Modifier.size(44.dp).clip(CircleShape).background(if (autoDj) Cyan else Purple), contentAlignment = Alignment.Center) {
+                    Text(if (autoDj) "ON" else "OFF", color = Night, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text("ROYAL RAVE DJ  •  BUILD 01", color = Color(0xFF65657D), fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        }
+    }
+}
+
+@Composable
+private fun DeckCard(
+    label: String, deck: String, track: String, playing: Boolean, accent: Color,
+    onLoad: () -> Unit, onPlay: () -> Unit, modifier: Modifier = Modifier
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp)).background(Panel)
+            .border(1.dp, accent.copy(alpha = .55f), RoundedCornerShape(20.dp)).padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("●", color = if (playing) Color(0xFF55F59A) else Muted, fontSize = 10.sp)
+        }
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape).background(Brush.radialGradient(listOf(accent.copy(alpha = .4f), Color(0xFF171727), Color(0xFF090910)))).border(2.dp, accent.copy(alpha = .75f), CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth(.55f).aspectRatio(1f).clip(CircleShape).background(Color(0xFF080812)).border(1.dp, accent, CircleShape), contentAlignment = Alignment.Center) {
+                Text("R", color = accent, fontSize = 32.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        Text(track, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
+        Button(onClick = onLoad, modifier = Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = .18f), contentColor = accent)) {
+            Text("＋ LOAD", fontSize = 10.sp, fontWeight = FontWeight.Black)
+        }
+        Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Night)) {
+            Text(if (playing) "Ⅱ PAUSE" else "▶ PLAY", fontSize = 10.sp, fontWeight = FontWeight.Black)
+        }
     }
 }
