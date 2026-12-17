@@ -10,8 +10,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +27,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import com.royaldjstudio.engine.AudioPcmDecoder
+import com.royaldjstudio.engine.BeatAnalyzer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Night = Color(0xFF080812)
 private val Panel = Color(0xFF141426)
@@ -45,39 +52,107 @@ class MainActivity : ComponentActivity() {
             var trackB by remember { mutableStateOf("LOAD TRACK B") }
             var uriA by remember { mutableStateOf<Uri?>(null) }
             var uriB by remember { mutableStateOf<Uri?>(null) }
+            var bpmA by remember { mutableStateOf<Double?>(null) }
+            var bpmB by remember { mutableStateOf<Double?>(null) }
+            var analysisMessage by remember { mutableStateOf("Load tracks, then analyze their beat grids") }
+            var analyzing by remember { mutableStateOf(false) }
             var crossfade by remember { mutableFloatStateOf(0.5f) }
             var autoDj by remember { mutableStateOf(false) }
             var playingA by remember { mutableStateOf(false) }
             var playingB by remember { mutableStateOf(false) }
+            val scope = rememberCoroutineScope()
+
             val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 uri?.let {
-                    contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    runCatching { contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     uriA = it
+                    bpmA = null
                     trackA = it.lastPathSegment?.substringAfterLast('/') ?: "TRACK A"
-                    deckA?.setMediaItem(MediaItem.fromUri(it)); deckA?.prepare()
+                    deckA?.setMediaItem(MediaItem.fromUri(it))
+                    deckA?.prepare()
                 }
             }
             val pickerB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 uri?.let {
-                    contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    runCatching { contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     uriB = it
+                    bpmB = null
                     trackB = it.lastPathSegment?.substringAfterLast('/') ?: "TRACK B"
-                    deckB?.setMediaItem(MediaItem.fromUri(it)); deckB?.prepare()
+                    deckB?.setMediaItem(MediaItem.fromUri(it))
+                    deckB?.prepare()
                 }
             }
+
             LaunchedEffect(crossfade) {
                 deckA?.volume = (1f - crossfade).coerceIn(0f, 1f)
                 deckB?.volume = crossfade.coerceIn(0f, 1f)
             }
+
+            fun analyzeTracks() {
+                val a = uriA
+                val b = uriB
+                if (a == null && b == null) {
+                    analysisMessage = "Load at least one audio track first"
+                    return
+                }
+                if (analyzing) return
+                analyzing = true
+                analysisMessage = "Decoding audio and detecting beat grid…"
+                scope.launch {
+                    try {
+                        val resultA = if (a != null) withContext(Dispatchers.IO) {
+                            val pcm = AudioPcmDecoder.decode(this@MainActivity, a)
+                            BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate)
+                        } else null
+                        val resultB = if (b != null) withContext(Dispatchers.IO) {
+                            val pcm = AudioPcmDecoder.decode(this@MainActivity, b)
+                            BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate)
+                        } else null
+                        bpmA = resultA?.bpm
+                        bpmB = resultB?.bpm
+                        analysisMessage = buildString {
+                            append("Analysis complete • ")
+                            append(if (a != null) resultA?.let { "A %.1f BPM".format(it.bpm) } ?: "A beat not detected" else "A not loaded")
+                            append(" • ")
+                            append(if (b != null) resultB?.let { "B %.1f BPM".format(it.bpm) } ?: "B beat not detected" else "B not loaded")
+                        }
+                    } catch (error: Exception) {
+                        analysisMessage = "Audio analysis failed: ${error.localizedMessage ?: "unsupported audio"}"
+                    } finally {
+                        analyzing = false
+                    }
+                }
+            }
+
             MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = Purple)) {
                 RaveScreen(
-                    trackA, trackB, crossfade, autoDj, playingA, playingB,
+                    trackA = trackA,
+                    trackB = trackB,
+                    bpmA = bpmA,
+                    bpmB = bpmB,
+                    analysisMessage = analysisMessage,
+                    analyzing = analyzing,
+                    crossfade = crossfade,
+                    autoDj = autoDj,
+                    playingA = playingA,
+                    playingB = playingB,
                     onLoadA = { pickerA.launch(arrayOf("audio/*")) },
                     onLoadB = { pickerB.launch(arrayOf("audio/*")) },
+                    onAnalyze = { analyzeTracks() },
                     onCrossfade = { crossfade = it },
                     onAutoDj = { autoDj = it },
-                    onPlayA = { if (uriA != null) { if (deckA?.isPlaying == true) { deckA?.pause(); playingA = false } else { deckA?.play(); playingA = true } } },
-                    onPlayB = { if (uriB != null) { if (deckB?.isPlaying == true) { deckB?.pause(); playingB = false } else { deckB?.play(); playingB = true } } }
+                    onPlayA = {
+                        if (uriA != null) {
+                            if (deckA?.isPlaying == true) { deckA?.pause(); playingA = false }
+                            else { deckA?.play(); playingA = true }
+                        }
+                    },
+                    onPlayB = {
+                        if (uriB != null) {
+                            if (deckB?.isPlaying == true) { deckB?.pause(); playingB = false }
+                            else { deckB?.play(); playingB = true }
+                        }
+                    }
                 )
             }
         }
@@ -94,14 +169,28 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun RaveScreen(
-    trackA: String, trackB: String, crossfade: Float, autoDj: Boolean,
-    playingA: Boolean, playingB: Boolean,
-    onLoadA: () -> Unit, onLoadB: () -> Unit, onCrossfade: (Float) -> Unit,
-    onAutoDj: (Boolean) -> Unit, onPlayA: () -> Unit, onPlayB: () -> Unit
+    trackA: String,
+    trackB: String,
+    bpmA: Double?,
+    bpmB: Double?,
+    analysisMessage: String,
+    analyzing: Boolean,
+    crossfade: Float,
+    autoDj: Boolean,
+    playingA: Boolean,
+    playingB: Boolean,
+    onLoadA: () -> Unit,
+    onLoadB: () -> Unit,
+    onAnalyze: () -> Unit,
+    onCrossfade: (Float) -> Unit,
+    onAutoDj: (Boolean) -> Unit,
+    onPlayA: () -> Unit,
+    onPlayB: () -> Unit
 ) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF100B25), Night, Color(0xFF080D1A))))) {
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp),
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -115,8 +204,8 @@ private fun RaveScreen(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DeckCard("DECK A", "A", trackA, playingA, Cyan, onLoadA, onPlayA, Modifier.weight(1f))
-                DeckCard("DECK B", "B", trackB, playingB, Purple, onLoadB, onPlayB, Modifier.weight(1f))
+                DeckCard("DECK A", trackA, bpmA, playingA, Cyan, onLoadA, onPlayA, Modifier.weight(1f))
+                DeckCard("DECK B", trackB, bpmB, playingB, Purple, onLoadB, onPlayB, Modifier.weight(1f))
             }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
@@ -125,16 +214,15 @@ private fun RaveScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("BEAT VISUALIZER", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Text("WAITING FOR AUDIO", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("BEAT ANALYSIS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text(if (analyzing) "ANALYZING" else "OFFLINE ENGINE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                Row(Modifier.fillMaxWidth().height(74.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val heights = listOf(14,25,39,21,51,32,62,27,45,18,56,35,68,30,48,20,58,37,25,49,17,61,33,44,22,54,29,65,35,19,47,27,57,38,21,50,30,63,24,43)
-                    heights.forEachIndexed { i, h ->
-                        Box(Modifier.weight(1f).height(h.dp).clip(RoundedCornerShape(4.dp)).background(if (i % 2 == 0) Cyan.copy(alpha = .85f) else Purple.copy(alpha = .9f)))
-                    }
+                Text(analysisMessage, color = Muted, fontSize = 11.sp)
+                Button(onClick = onAnalyze, enabled = !analyzing, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = Night)) {
+                    if (analyzing) CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp, color = Night)
+                    else Text("ANALYZE TRACKS", fontWeight = FontWeight.Black)
                 }
-                Text("Waveform preview • Beat analysis engine is the next build milestone", color = Muted, fontSize = 10.sp)
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -156,22 +244,27 @@ private fun RaveScreen(
             ) {
                 Column {
                     Text("AI AUTO DJ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp, letterSpacing = 1.sp)
-                    Text(if (autoDj) "AUTO MODE SELECTED • ENGINE IN DEVELOPMENT" else "SMART CUT + BEAT SYNC + TRANSITIONS", color = Muted, fontSize = 9.sp)
+                    Text(if (autoDj) "AUTO DJ ARMED • MIX ENGINE IN PROGRESS" else "SMART CUT + BEAT SYNC + TRANSITIONS", color = Muted, fontSize = 9.sp)
                 }
                 Box(Modifier.size(44.dp).clip(CircleShape).background(if (autoDj) Cyan else Purple), contentAlignment = Alignment.Center) {
                     Text(if (autoDj) "ON" else "OFF", color = Night, fontWeight = FontWeight.Black, fontSize = 11.sp)
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Text("ROYAL RAVE DJ  •  BUILD 01", color = Color(0xFF65657D), fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text("ROYAL RAVE DJ • DEVELOPMENT BUILD", color = Color(0xFF65657D), fontSize = 9.sp, letterSpacing = 2.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
 
 @Composable
 private fun DeckCard(
-    label: String, deck: String, track: String, playing: Boolean, accent: Color,
-    onLoad: () -> Unit, onPlay: () -> Unit, modifier: Modifier = Modifier
+    label: String,
+    track: String,
+    bpm: Double?,
+    playing: Boolean,
+    accent: Color,
+    onLoad: () -> Unit,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
         modifier.clip(RoundedCornerShape(20.dp)).background(Panel)
@@ -188,6 +281,7 @@ private fun DeckCard(
             }
         }
         Text(track, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
+        Text(bpm?.let { "%.1f BPM".format(it) } ?: "BPM --", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Button(onClick = onLoad, modifier = Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = .18f), contentColor = accent)) {
             Text("＋ LOAD", fontSize = 10.sp, fontWeight = FontWeight.Black)
         }
