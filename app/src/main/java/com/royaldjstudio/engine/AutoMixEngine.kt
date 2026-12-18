@@ -139,23 +139,41 @@ object AutoMixEngine {
         baseBass: Float = 0.5f,
         onStatus: (String) -> Unit
     ) {
-        if (deckA.duration <= 0L || deckB.mediaItemCount == 0) {
-            error("Both DJ decks must be prepared before mixing")
+        if (deckA.mediaItemCount == 0 || deckB.mediaItemCount == 0) {
+            error("Load one song on each DJ deck before starting Auto DJ")
         }
+
+        suspend fun awaitReady(player: ExoPlayer, label: String) {
+            onStatus("AUTO DJ • preparing $label")
+            withTimeout(45_000L) {
+                while (player.playbackState != Player.STATE_READY) {
+                    if (player.playbackState == Player.STATE_ENDED) error("$label ended before it was ready")
+                    delay(25L)
+                }
+            }
+            if (player.duration <= 0L) error("$label has no readable duration")
+        }
+
+        // A transition is not scheduled until both decks have a decoded, ready source.
+        awaitReady(deckA, "Deck A")
+        awaitReady(deckB, "Deck B")
 
         val bpmA = gridA.bpm
         val bpmB = gridB.bpm
+        if (!bpmA.isFinite() || !bpmB.isFinite() || bpmA <= 0.0 || bpmB <= 0.0) {
+            error("Beat analysis returned an invalid BPM")
+        }
+
         val matchedBpm = bpmB.coerceIn(bpmA * 0.92, bpmA * 1.08)
         deckB.playbackParameters = PlaybackParameters((matchedBpm / bpmB).toFloat())
 
-        val beatMs = (60_000.0 / bpmA).toLong().coerceAtLeast(250L)
-        val fadeBeats = 16L // Four complete bars.
-        val fadeMs = beatMs * fadeBeats
-        val barMs = beatMs * 4L
+        val beatMs = 60_000.0 / bpmA
+        val fadeMs = (beatMs * 16.0).toLong().coerceAtLeast(1_000L)
+        val barMs = (beatMs * 4.0).toLong().coerceAtLeast(1L)
         val firstBeatMs = (gridA.firstBeatSeconds * 1000.0).toLong().coerceAtLeast(0L)
         val latestStart = (deckA.duration - fadeMs).coerceAtLeast(0L)
         val phraseStart = if (latestStart <= firstBeatMs) {
-            firstBeatMs.coerceAtMost(deckA.duration)
+            latestStart
         } else {
             firstBeatMs + ((latestStart - firstBeatMs) / barMs) * barMs
         }
@@ -166,15 +184,23 @@ object AutoMixEngine {
         incomingEffects?.setBass(0f)
         if (!deckA.isPlaying) deckA.play()
 
-        onStatus("AUTO DJ • waiting for outgoing 4-bar boundary")
-        while (deckA.isPlaying && deckA.currentPosition + 25L < phraseStart) delay(20L)
+        onStatus("AUTO DJ • Deck A playing • waiting for 4-bar transition")
+        while (deckA.isPlaying && deckA.currentPosition + 30L < phraseStart) delay(10L)
 
-        // Start the incoming deck on its detected beat at the outgoing phrase boundary.
-        val incomingStart = (gridB.firstBeatSeconds * 1000.0).toLong().coerceAtLeast(0L)
+        if (deckA.playbackState == Player.STATE_ENDED || !deckA.isPlaying) {
+            deckB.seekTo((gridB.firstBeatSeconds * 1000.0).toLong().coerceAtLeast(0L))
+            deckB.volume = incomingGain.coerceIn(0f, 1f)
+            deckB.play()
+            onStatus("AUTO DJ • Deck A ended • Deck B started")
+            return
+        }
+
+        val incomingStart = (gridB.firstBeatSeconds * 1000.0).toLong()
+            .coerceIn(0L, (deckB.duration - 1L).coerceAtLeast(0L))
         deckB.seekTo(incomingStart)
         deckB.volume = 0f
         deckB.play()
-        onStatus("AUTO DJ • beat aligned • 4-bar equal-power crossfade")
+        onStatus("AUTO DJ • both decks playing • 16-beat crossfade")
 
         val steps = 160
         repeat(steps + 1) { step ->
@@ -185,13 +211,13 @@ object AutoMixEngine {
             deckB.volume = (incomingGain * inCurve).coerceIn(0f, 1f)
             outgoingEffects?.setBass((baseBass * (1f - progress)).coerceIn(0f, 1f))
             incomingEffects?.setBass((baseBass + (1f - baseBass) * progress).coerceIn(0f, 1f))
-            delay((fadeMs / steps).coerceAtLeast(20L))
+            delay((fadeMs / steps).coerceAtLeast(10L))
         }
 
         deckA.pause()
         deckA.volume = 0f
         deckB.volume = incomingGain.coerceIn(0f, 1f)
         incomingEffects?.setBass(1f)
-        onStatus("AUTO DJ • 4-bar mix complete • next deck live")
+        onStatus("AUTO DJ • crossfade complete • Deck B is live")
     }
 }
