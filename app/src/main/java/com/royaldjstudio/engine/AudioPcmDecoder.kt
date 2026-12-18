@@ -71,7 +71,7 @@ object AudioPcmDecoder {
                         outputSampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                         outputChannels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         pcmEncoding = if (format.containsKey(MediaFormat.KEY_PCM_ENCODING))
-                            format.getInteger(MediaFormat.KEY_PCM_ENCODING) else MediaFormat.ENCODING_PCM_16BIT
+                            format.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
                     }
                     MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
                     else -> if (outputIndex >= 0) {
@@ -86,7 +86,7 @@ object AudioPcmDecoder {
                             for (frame in 0 until frameCount) {
                                 var sum = 0f
                                 for (channel in 0 until outputChannels) {
-                                    sum += if (pcmEncoding == MediaFormat.ENCODING_PCM_FLOAT) {
+                                    sum += if (pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
                                         view.getFloat()
                                     } else {
                                         view.getShort() / 32768f
