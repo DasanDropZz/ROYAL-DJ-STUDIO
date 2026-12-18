@@ -337,18 +337,46 @@ class MainActivity : ComponentActivity() {
                                         playingA = queueUris.size % 2 == 1
                                         playingB = !playingA
                                     } else {
-                                        val tempoA = bpmA ?: error("Analyze Deck A first")
-                                        val tempoB = bpmB ?: error("Analyze Deck B first")
+                                        // Auto DJ must not silently depend on the user pressing Analyze first.
+                                        // Analyze both loaded decks here when their beat grids are missing.
+                                        var tempoA = bpmA
+                                        var tempoB = bpmB
+                                        var beatA = firstBeatA
+                                        var beatB = firstBeatB
+                                        if (tempoA == null || tempoB == null) {
+                                            analysisMessage = "AUTO DJ • analyzing both loaded tracks…"
+                                            val sourceA = uriA ?: error("Load a song on Deck A first")
+                                            val sourceB = uriB ?: error("Load a song on Deck B first")
+                                            val analyzedA = withContext(Dispatchers.IO) {
+                                                val pcm = AudioPcmDecoder.decode(this@MainActivity, sourceA)
+                                                BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate)
+                                                    ?: error("Could not detect a beat in Deck A")
+                                            }
+                                            val analyzedB = withContext(Dispatchers.IO) {
+                                                val pcm = AudioPcmDecoder.decode(this@MainActivity, sourceB)
+                                                BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate)
+                                                    ?: error("Could not detect a beat in Deck B")
+                                            }
+                                            tempoA = analyzedA.bpm
+                                            tempoB = analyzedB.bpm
+                                            beatA = analyzedA.firstBeatSeconds
+                                            beatB = analyzedB.firstBeatSeconds
+                                            bpmA = tempoA
+                                            bpmB = tempoB
+                                            firstBeatA = beatA
+                                            firstBeatB = beatB
+                                            analysisMessage = "AUTO DJ • beat analysis ready • A %.1f BPM / B %.1f BPM".format(tempoA, tempoB)
+                                        }
                                         val gridA = com.royaldjstudio.engine.BeatGrid(
-                                            bpm = tempoA,
-                                            beatPeriodSeconds = 60.0 / tempoA,
-                                            firstBeatSeconds = firstBeatA,
+                                            bpm = tempoA ?: error("Deck A BPM unavailable"),
+                                            beatPeriodSeconds = 60.0 / (tempoA ?: error("Deck A BPM unavailable")),
+                                            firstBeatSeconds = beatA,
                                             confidence = 0.5
                                         )
                                         val gridB = com.royaldjstudio.engine.BeatGrid(
-                                            bpm = tempoB,
-                                            beatPeriodSeconds = 60.0 / tempoB,
-                                            firstBeatSeconds = firstBeatB,
+                                            bpm = tempoB ?: error("Deck B BPM unavailable"),
+                                            beatPeriodSeconds = 60.0 / (tempoB ?: error("Deck B BPM unavailable")),
+                                            firstBeatSeconds = beatB,
                                             confidence = 0.5
                                         )
                                         AutoMixEngine.mixOnce(
