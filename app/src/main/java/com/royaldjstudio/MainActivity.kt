@@ -256,7 +256,7 @@ class MainActivity : ComponentActivity() {
                             autoMixJob = scope.launch {
                                 try {
                                     if (queueUris.size >= 2) {
-                                        AutoMixEngine.mixQueue(this@MainActivity, deckA ?: error("Deck A unavailable"), deckB ?: error("Deck B unavailable"), queueUris) { status -> analysisMessage = status }
+                                        AutoMixEngine.mixQueue(this@MainActivity, deckA ?: error("Deck A unavailable"), deckB ?: error("Deck B unavailable"), queueUris, effectsA, effectsB, bassLevel) { status -> analysisMessage = status }
                                         playingA = queueUris.size % 2 == 1
                                         playingB = !playingA
                                     } else {
@@ -266,7 +266,12 @@ class MainActivity : ComponentActivity() {
                                             bpmA ?: error("Analyze Deck A first"),
                                             bpmB ?: error("Analyze Deck B first"),
                                             firstBeatA,
-                                            firstBeatB
+                                            firstBeatB,
+                                            1f,
+                                            1f,
+                                            effectsA,
+                                            effectsB,
+                                            bassLevel
                                         ) { status -> analysisMessage = status }
                                         playingA = false
                                         playingB = true
