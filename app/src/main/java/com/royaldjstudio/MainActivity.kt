@@ -384,6 +384,20 @@ class MainActivity : ComponentActivity() {
                     onInstrumentGainA = { instrumentGainA = it },
                     onInstrumentGainB = { instrumentGainB = it },
                     onLoadB = { pickerB.launch(arrayOf("audio/*")) },
+                    onSeparateA = { separateDeck("A") },
+                    onSeparateB = { separateDeck("B") },
+                    stemBusy = stemBusy,
+                    stemStatus = stemStatus,
+                    stemReadyA = stemReadyA,
+                    stemReadyB = stemReadyB,
+                    voiceGainA = voiceGainA,
+                    voiceGainB = voiceGainB,
+                    instrumentGainA = instrumentGainA,
+                    instrumentGainB = instrumentGainB,
+                    onVoiceGainA = { voiceGainA = it },
+                    onVoiceGainB = { voiceGainB = it },
+                    onInstrumentGainA = { instrumentGainA = it },
+                    onInstrumentGainB = { instrumentGainB = it },
                     queueCount = queueUris.size,
                     queueTracks = queueUris.map { it.lastPathSegment?.substringAfterLast('/') ?: "Audio track" },
                     queueMessage = queueMessage,
@@ -609,6 +623,20 @@ private fun RaveScreen(
     onLoopB: (Int) -> Unit,
     onLoadA: () -> Unit,
     onLoadB: () -> Unit,
+    onSeparateA: () -> Unit,
+    onSeparateB: () -> Unit,
+    stemBusy: Boolean,
+    stemStatus: String,
+    stemReadyA: Boolean,
+    stemReadyB: Boolean,
+    voiceGainA: Float,
+    voiceGainB: Float,
+    instrumentGainA: Float,
+    instrumentGainB: Float,
+    onVoiceGainA: (Float) -> Unit,
+    onVoiceGainB: (Float) -> Unit,
+    onInstrumentGainA: (Float) -> Unit,
+    onInstrumentGainB: (Float) -> Unit,
     onAnalyze: () -> Unit,
     onBeatSync: () -> Unit,
     onCrossfade: (Float) -> Unit,
@@ -655,6 +683,27 @@ private fun RaveScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DeckCard("DECK A", trackA, bpmA, playingA, waveformA, progressA, Cyan, loopBeatsA, onLoopA, onLoadA, onPlayA, Modifier.weight(1f))
                 DeckCard("DECK B", trackB, bpmB, playingB, waveformB, progressB, Purple, loopBeatsB, onLoopB, onLoadB, onPlayB, Modifier.weight(1f))
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("AI STEM MIXER • HTDEMUCS 6-SOURCE", color = Color.White, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                Text(stemStatus, color = Cyan, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onSeparateA, enabled = !stemBusy, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)) {
+                        Text(if (stemReadyA) "REBUILD A STEMS" else "SEPARATE DECK A", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
+                    Button(onClick = onSeparateB, enabled = !stemBusy, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = Night)) {
+                        Text(if (stemReadyB) "REBUILD B STEMS" else "SEPARATE DECK B", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Text("DECK A • VOICE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Slider(value = voiceGainA, onValueChange = onVoiceGainA)
+                Text("DECK A • INSTRUMENTS", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Slider(value = instrumentGainA, onValueChange = onInstrumentGainA)
+                Text("DECK B • VOICE", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Slider(value = voiceGainB, onValueChange = onVoiceGainB)
+                Text("DECK B • INSTRUMENTS", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Slider(value = instrumentGainB, onValueChange = onInstrumentGainB)
+                Text("Voice and instrumental audio are separated on-device. First use requires the AI model download.", color = Muted, fontSize = 9.sp)
             }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
