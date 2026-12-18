@@ -245,8 +245,12 @@ class MainActivity : ComponentActivity() {
                             autoMixJob?.cancel()
                             autoMixJob = null
                             autoDj = false
+                            deckA?.pause()
+                            deckB?.pause()
                             deckA?.volume = 1f
                             deckB?.volume = 0f
+                            playingA = false
+                            playingB = false
                             analysisMessage = "Auto DJ stopped"
                         } else if (queueUris.size < 2 && (uriA == null || uriB == null || bpmA == null || bpmB == null)) {
                             analysisMessage = "Add at least two queue tracks, or load two tracks and analyze them before Auto DJ"
@@ -256,6 +260,8 @@ class MainActivity : ComponentActivity() {
                             autoMixJob = scope.launch {
                                 try {
                                     if (queueUris.size >= 2) {
+                                        playingA = true
+                                        playingB = true
                                         AutoMixEngine.mixQueue(this@MainActivity, deckA ?: error("Deck A unavailable"), deckB ?: error("Deck B unavailable"), queueUris, effectsA, effectsB, bassLevel) { status -> analysisMessage = status }
                                         playingA = queueUris.size % 2 == 1
                                         playingB = !playingA
@@ -433,8 +439,8 @@ private fun RaveScreen(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text("AI AUTO DJ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp, letterSpacing = 1.sp)
-                    Text(if (autoDj) "AUTO MIX RUNNING • BEAT-MATCHED CROSSFADE" else "LOAD 2 TRACKS • ANALYZE • START AUTO DJ", color = Muted, fontSize = 9.sp)
+                    Text("SMART AI AUTO DJ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp, letterSpacing = 1.sp)
+                    Text(if (autoDj) "SMART MIX RUNNING • CONTINUOUS AUTO MIX" else "ADD 2+ SONGS • SMART ORDER • START AUTO DJ", color = Muted, fontSize = 9.sp)
                 }
                 Box(Modifier.size(44.dp).clip(CircleShape).background(if (autoDj) Cyan else Purple), contentAlignment = Alignment.Center) {
                     Text(if (autoDj) "ON" else "OFF", color = Night, fontWeight = FontWeight.Black, fontSize = 11.sp)
