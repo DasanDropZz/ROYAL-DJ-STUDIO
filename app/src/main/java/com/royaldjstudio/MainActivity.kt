@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
                     uris.forEach { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
                     val combined = queueUris + uris
                     queueUris = combined
+                    uriA = combined.first()
                     deckA?.setMediaItems(combined.map { MediaItem.fromUri(it) })
                     deckA?.prepare()
                     trackA = "${combined.size} TRACK PLAYLIST"
@@ -124,6 +125,7 @@ class MainActivity : ComponentActivity() {
                     if (found.isNotEmpty()) {
                         val combined = queueUris + found
                         queueUris = combined
+                        uriA = combined.first()
                         deckA?.setMediaItems(combined.map { MediaItem.fromUri(it) })
                         deckA?.prepare()
                         trackA = "${combined.size} TRACK PLAYLIST"
@@ -226,7 +228,10 @@ class MainActivity : ComponentActivity() {
                     onLoadA = { pickerA.launch(arrayOf("audio/*")) },
                     onLoadB = { pickerB.launch(arrayOf("audio/*")) },
                     queueCount = queueUris.size,
+                    queueTracks = queueUris.map { it.lastPathSegment?.substringAfterLast('/') ?: "Audio track" },
                     queueMessage = queueMessage,
+                    onQueuePrevious = { deckA?.seekToPreviousMediaItem() },
+                    onQueueNext = { deckA?.seekToNextMediaItem() },
                     onAddTracks = { multiPicker.launch(arrayOf("audio/*")) },
                     onAddFolder = { folderPicker.launch(null) },
                     onAnalyze = { analyzeTracks() },
@@ -307,7 +312,10 @@ private fun RaveScreen(
     progressA: Float,
     progressB: Float,
     queueCount: Int,
+    queueTracks: List<String>,
     queueMessage: String,
+    onQueuePrevious: () -> Unit,
+    onQueueNext: () -> Unit,
     onAddTracks: () -> Unit,
     onAddFolder: () -> Unit,
     bpmA: Double?,
@@ -355,6 +363,15 @@ private fun RaveScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onAddTracks, modifier = Modifier.weight(1f), contentPadding = PaddingValues(5.dp)) { Text("＋ ADD SONGS", fontSize = 10.sp) }
                     OutlinedButton(onClick = onAddFolder, modifier = Modifier.weight(1f), contentPadding = PaddingValues(5.dp)) { Text("▣ ADD FOLDER", fontSize = 10.sp) }
+                }
+                if (queueTracks.isNotEmpty()) {
+                    queueTracks.take(5).forEachIndexed { index, name ->
+                        Text("${index + 1}. $name", color = if (index == 0) Cyan else Muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onQueuePrevious, modifier = Modifier.weight(1f), contentPadding = PaddingValues(3.dp)) { Text("|◀ PREVIOUS", fontSize = 9.sp) }
+                        OutlinedButton(onClick = onQueueNext, modifier = Modifier.weight(1f), contentPadding = PaddingValues(3.dp)) { Text("NEXT ▶|", fontSize = 9.sp) }
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
