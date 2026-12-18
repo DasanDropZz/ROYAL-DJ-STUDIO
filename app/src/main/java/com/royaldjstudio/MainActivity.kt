@@ -266,18 +266,30 @@ class MainActivity : ComponentActivity() {
                                         playingA = queueUris.size % 2 == 1
                                         playingB = !playingA
                                     } else {
+                                        val tempoA = bpmA ?: error("Analyze Deck A first")
+                                        val tempoB = bpmB ?: error("Analyze Deck B first")
+                                        val gridA = com.royaldjstudio.engine.BeatGrid(
+                                            bpm = tempoA,
+                                            beatPeriodSeconds = 60.0 / tempoA,
+                                            firstBeatSeconds = firstBeatA,
+                                            confidence = 0.5
+                                        )
+                                        val gridB = com.royaldjstudio.engine.BeatGrid(
+                                            bpm = tempoB,
+                                            beatPeriodSeconds = 60.0 / tempoB,
+                                            firstBeatSeconds = firstBeatB,
+                                            confidence = 0.5
+                                        )
                                         AutoMixEngine.mixOnce(
-                                            deckA ?: error("Deck A unavailable"),
-                                            deckB ?: error("Deck B unavailable"),
-                                            bpmA ?: error("Analyze Deck A first"),
-                                            bpmB ?: error("Analyze Deck B first"),
-                                            firstBeatA,
-                                            firstBeatB,
-                                            1f,
-                                            1f,
-                                            effectsA,
-                                            effectsB,
-                                            bassLevel
+                                            deckA = deckA ?: error("Deck A unavailable"),
+                                            deckB = deckB ?: error("Deck B unavailable"),
+                                            gridA = gridA,
+                                            gridB = gridB,
+                                            outgoingGain = 1f,
+                                            incomingGain = 1f,
+                                            outgoingEffects = effectsA,
+                                            incomingEffects = effectsB,
+                                            baseBass = bassLevel
                                         ) { status -> analysisMessage = status }
                                         playingA = false
                                         playingB = true
