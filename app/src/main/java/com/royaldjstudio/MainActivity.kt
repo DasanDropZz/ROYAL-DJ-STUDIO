@@ -153,6 +153,8 @@ class MainActivity : ComponentActivity() {
                 uri?.let {
                     runCatching { contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     uriA = it
+                    stemReadyA = false
+                    voiceDeckA?.pause(); voiceDeckA?.clearMediaItems()
                     bpmA = null
                     trackA = it.lastPathSegment?.substringAfterLast('/') ?: "TRACK A"
                     deckA?.setMediaItem(MediaItem.fromUri(it))
@@ -166,6 +168,8 @@ class MainActivity : ComponentActivity() {
                     val combined = queueUris + uris
                     queueUris = combined
                     uriA = combined.first()
+                    stemReadyA = false
+                    voiceDeckA?.pause(); voiceDeckA?.clearMediaItems()
                     deckA?.setMediaItems(combined.map { MediaItem.fromUri(it) })
                     deckA?.prepare()
                     trackA = "${combined.size} TRACK PLAYLIST"
@@ -199,6 +203,8 @@ class MainActivity : ComponentActivity() {
                 uri?.let {
                     runCatching { contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     uriB = it
+                    stemReadyB = false
+                    voiceDeckB?.pause(); voiceDeckB?.clearMediaItems()
                     bpmB = null
                     trackB = it.lastPathSegment?.substringAfterLast('/') ?: "TRACK B"
                     deckB?.setMediaItem(MediaItem.fromUri(it))
