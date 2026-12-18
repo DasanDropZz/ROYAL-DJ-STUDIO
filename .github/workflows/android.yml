@@ -10,18 +10,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - name: Fetch Demucs native engine and its Eigen dependency
+      - name: Fetch Demucs native engine and Eigen
         run: git clone --depth 1 --recurse-submodules https://github.com/jPaauwe/demucs-android.git third_party/demucs-android
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
-        with:
-          ndk-version: 27.2.12479018
-          cmake-version: 3.22.1
+      - name: Install Android NDK and CMake
+        run: sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
