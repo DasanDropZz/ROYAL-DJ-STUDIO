@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.documentfile.provider.DocumentFile
 import com.royaldjstudio.engine.AudioPcmDecoder
 import com.royaldjstudio.engine.BeatAnalyzer
 import com.royaldjstudio.engine.AutoMixEngine
@@ -62,6 +63,8 @@ class MainActivity : ComponentActivity() {
             var autoDj by remember { mutableStateOf(false) }
             var playingA by remember { mutableStateOf(false) }
             var playingB by remember { mutableStateOf(false) }
+            var queueUris by remember { mutableStateOf(listOf<Uri>()) }
+            var queueMessage by remember { mutableStateOf("No tracks in queue") }
             val scope = rememberCoroutineScope()
             var autoMixJob by remember { mutableStateOf<Job?>(null) }
 
@@ -75,6 +78,39 @@ class MainActivity : ComponentActivity() {
                     deckA?.prepare()
                 }
             }
+            val multiPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+                if (uris.isNotEmpty()) {
+                    uris.forEach { uri -> runCatching { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+                    val combined = queueUris + uris
+                    queueUris = combined
+                    deckA?.setMediaItems(combined.map { MediaItem.fromUri(it) })
+                    deckA?.prepare()
+                    trackA = "${combined.size} TRACK PLAYLIST"
+                    queueMessage = "${combined.size} tracks • continuous playback ready"
+                }
+            }
+            val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+                if (treeUri != null) {
+                    runCatching { contentResolver.takePersistableUriPermission(treeUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    val found = mutableListOf<Uri>()
+                    fun scan(folder: DocumentFile) {
+                        folder.listFiles().forEach { item ->
+                            if (item.isDirectory) scan(item)
+                            else if (item.isFile && (item.type?.startsWith("audio/") == true || item.name?.substringAfterLast('.', "")?.lowercase() in setOf("mp3", "m4a", "aac", "wav", "flac", "ogg", "opus"))) found.add(item.uri)
+                        }
+                    }
+                    runCatching { DocumentFile.fromTreeUri(this@MainActivity, treeUri)?.let { scan(it) } }
+                    if (found.isNotEmpty()) {
+                        val combined = queueUris + found
+                        queueUris = combined
+                        deckA?.setMediaItems(combined.map { MediaItem.fromUri(it) })
+                        deckA?.prepare()
+                        trackA = "${combined.size} TRACK PLAYLIST"
+                        queueMessage = "${combined.size} tracks imported from folder"
+                    } else queueMessage = "No supported audio files found in selected folder"
+                }
+            }
+
             val pickerB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 uri?.let {
                     runCatching { contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -141,6 +177,10 @@ class MainActivity : ComponentActivity() {
                     playingB = playingB,
                     onLoadA = { pickerA.launch(arrayOf("audio/*")) },
                     onLoadB = { pickerB.launch(arrayOf("audio/*")) },
+                    queueCount = queueUris.size,
+                    queueMessage = queueMessage,
+                    onAddTracks = { multiPicker.launch(arrayOf("audio/*")) },
+                    onAddFolder = { folderPicker.launch(null) },
                     onAnalyze = { analyzeTracks() },
                     onCrossfade = { crossfade = it },
                     onAutoDj = { enabled ->
@@ -206,6 +246,10 @@ class MainActivity : ComponentActivity() {
 private fun RaveScreen(
     trackA: String,
     trackB: String,
+    queueCount: Int,
+    queueMessage: String,
+    onAddTracks: () -> Unit,
+    onAddFolder: () -> Unit,
     bpmA: Double?,
     bpmB: Double?,
     analysisMessage: String,
@@ -236,6 +280,17 @@ private fun RaveScreen(
                 Column(horizontalAlignment = Alignment.End) {
                     Text("LIVE MIX ENGINE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Text("MOBILE EDITION", color = Muted, fontSize = 9.sp)
+                }
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("PLAYLIST QUEUE", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("$queueCount TRACKS", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(queueMessage, color = Muted, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onAddTracks, modifier = Modifier.weight(1f), contentPadding = PaddingValues(5.dp)) { Text("＋ ADD SONGS", fontSize = 10.sp) }
+                    OutlinedButton(onClick = onAddFolder, modifier = Modifier.weight(1f), contentPadding = PaddingValues(5.dp)) { Text("▣ ADD FOLDER", fontSize = 10.sp) }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
