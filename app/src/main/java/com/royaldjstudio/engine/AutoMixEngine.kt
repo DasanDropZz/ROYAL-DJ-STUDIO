@@ -4,16 +4,14 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.sin
 
 /**
- * Two-deck automatic transition. Uses the analyzed BPM estimates to tempo-match
- * within a conservative range, then waits for a four-beat phrase boundary near
- * the end of deck A before starting deck B and performing an equal-power fade.
- *
- * This is a practical first-generation mixer: it does not claim vocal/source
- * separation or spectral phrase detection.
+ * Two-deck phrase-aware transition. BPM and detected first-beat offsets are
+ * supplied by the offline analyzer. Tempo correction is limited to +/-8%.
  */
 object AutoMixEngine {
     suspend fun mixOnce(
@@ -21,38 +19,45 @@ object AutoMixEngine {
         deckB: ExoPlayer,
         bpmA: Double,
         bpmB: Double,
+        firstBeatASeconds: Double,
+        firstBeatBSeconds: Double,
         onStatus: (String) -> Unit
     ) {
         require(bpmA in 60.0..200.0 && bpmB in 60.0..200.0)
-        if (deckA.duration <= 0L) {
-            onStatus("Deck A duration unavailable")
+        if (deckA.duration <= 0L || deckB.mediaItemCount == 0) {
+            onStatus("Load and prepare both tracks before Auto DJ")
             return
         }
-        val ratio = (bpmA / bpmB).coerceIn(0.92, 1.08)
-        deckB.playbackParameters = PlaybackParameters(ratio.toFloat())
+
+        val tempoRatio = (bpmA / bpmB).coerceIn(0.92, 1.08)
+        deckB.playbackParameters = PlaybackParameters(tempoRatio.toFloat())
         deckA.volume = 1f
         deckB.volume = 0f
         if (!deckA.isPlaying) deckA.play()
-        onStatus("AUTO DJ • tempo matched • waiting for phrase")
+
         val beatMs = (60_000.0 / bpmA).toLong().coerceAtLeast(200L)
         val phraseMs = beatMs * 4L
         val fadeMs = 8_000L
-        while (deckA.isPlaying && deckA.duration - deckA.currentPosition > fadeMs + phraseMs) {
-            delay(200)
-        }
+        val firstBeatMs = (firstBeatASeconds * 1000.0).toLong().coerceAtLeast(0L)
+        val latestStart = (deckA.duration - fadeMs).coerceAtLeast(0L)
+        val barsAvailable = ((latestStart - firstBeatMs).coerceAtLeast(0L) / phraseMs)
+        val phraseStart = firstBeatMs + barsAvailable * phraseMs
+
+        onStatus("AUTO DJ • BPM matched • waiting for 4-beat phrase")
+        while (deckA.isPlaying && deckA.currentPosition < phraseStart) delay(80)
         if (deckA.duration <= 0L) return
-        val remaining = (deckA.duration - deckA.currentPosition).coerceAtLeast(0L)
-        val waitToPhrase = if (remaining > fadeMs) {
-            ((remaining - fadeMs) % phraseMs)
-        } else 0L
-        if (waitToPhrase > 0L) delay(waitToPhrase)
-        deckB.seekTo(0L)
+
+        // Start the incoming track on its detected first beat, not an arbitrary sample.
+        val incomingStart = (firstBeatBSeconds * 1000.0).toLong().coerceAtLeast(0L)
+        deckB.seekTo(incomingStart)
         deckB.volume = 0f
         deckB.play()
-        onStatus("AUTO DJ • 4-beat transition • mixing")
-        val steps = 40
+        onStatus("AUTO DJ • phrase-aligned transition • mixing")
+
+        val steps = 80
         repeat(steps + 1) { step ->
             val progress = step.toDouble() / steps
+            // Equal-power curves preserve perceived loudness through the handoff.
             deckA.volume = cos(progress * PI / 2.0).toFloat().coerceIn(0f, 1f)
             deckB.volume = sin(progress * PI / 2.0).toFloat().coerceIn(0f, 1f)
             delay(fadeMs / steps)
