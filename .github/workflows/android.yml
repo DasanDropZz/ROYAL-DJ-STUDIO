@@ -12,6 +12,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Fetch Demucs native engine and its Eigen dependency
+        run: git clone --depth 1 --recurse-submodules https://github.com/jPaauwe/demucs-android.git third_party/demucs-android
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
