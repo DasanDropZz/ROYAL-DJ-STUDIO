@@ -35,6 +35,8 @@ import com.royaldjstudio.engine.AudioPcmDecoder
 import com.royaldjstudio.engine.BeatAnalyzer
 import com.royaldjstudio.engine.AutoMixEngine
 import com.royaldjstudio.engine.DeckAudioEffects
+import com.royaldjstudio.engine.StemSeparationManager
+import com.royaldjstudio.engine.StemMixdown
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,6 +51,8 @@ private val Muted = Color(0xFF9292AD)
 class MainActivity : ComponentActivity() {
     private var deckA: ExoPlayer? = null
     private var deckB: ExoPlayer? = null
+    private var voiceDeckA: ExoPlayer? = null
+    private var voiceDeckB: ExoPlayer? = null
     private var effectsA: DeckAudioEffects? = null
     private var effectsB: DeckAudioEffects? = null
 
@@ -56,6 +60,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         deckA = ExoPlayer.Builder(this).build()
         deckB = ExoPlayer.Builder(this).build()
+        voiceDeckA = ExoPlayer.Builder(this).build()
+        voiceDeckB = ExoPlayer.Builder(this).build()
         setContent {
             var trackA by remember { mutableStateOf("LOAD TRACK A") }
             var trackB by remember { mutableStateOf("LOAD TRACK B") }
@@ -92,6 +98,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var autoMixJob by remember { mutableStateOf<Job?>(null) }
+            var stemReadyA by remember { mutableStateOf(false) }
+            var stemReadyB by remember { mutableStateOf(false) }
+            var stemBusy by remember { mutableStateOf(false) }
+            var stemStatus by remember { mutableStateOf("AI STEM SEPARATION • NOT RUN") }
+            var voiceGainA by remember { mutableFloatStateOf(1f) }
+            var voiceGainB by remember { mutableFloatStateOf(1f) }
+            var instrumentGainA by remember { mutableFloatStateOf(1f) }
+            var instrumentGainB by remember { mutableFloatStateOf(1f) }
 
             // Exact decoder seek plus fractional beat duration prevents integer-BPM drift.
             LaunchedEffect(loopBeatsA, loopStartA, bpmA, playingA) {
@@ -193,13 +207,71 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(crossfade) {
-                deckA?.volume = (1f - crossfade).coerceIn(0f, 1f)
-                deckB?.volume = crossfade.coerceIn(0f, 1f)
+            LaunchedEffect(crossfade, voiceGainA, voiceGainB, instrumentGainA, instrumentGainB) {
+                val gainA = (1f - crossfade).coerceIn(0f, 1f)
+                val gainB = crossfade.coerceIn(0f, 1f)
+                deckA?.volume = gainA * instrumentGainA
+                deckB?.volume = gainB * instrumentGainB
+                voiceDeckA?.volume = gainA * voiceGainA
+                voiceDeckB?.volume = gainB * voiceGainB
+            }
+            LaunchedEffect(playingA, playingB, stemReadyA, stemReadyB) {
+                while (playingA || playingB) {
+                    if (stemReadyA) voiceDeckA?.let { voice ->
+                        val music = deckA
+                        if (music?.isPlaying == true) {
+                            if (!voice.isPlaying) voice.play()
+                            if (kotlin.math.abs(voice.currentPosition - music.currentPosition) > 70L) voice.seekTo(music.currentPosition)
+                            voice.playbackParameters = music.playbackParameters
+                        } else if (voice.isPlaying) voice.pause()
+                    }
+                    if (stemReadyB) voiceDeckB?.let { voice ->
+                        val music = deckB
+                        if (music?.isPlaying == true) {
+                            if (!voice.isPlaying) voice.play()
+                            if (kotlin.math.abs(voice.currentPosition - music.currentPosition) > 70L) voice.seekTo(music.currentPosition)
+                            voice.playbackParameters = music.playbackParameters
+                        } else if (voice.isPlaying) voice.pause()
+                    }
+                    kotlinx.coroutines.delay(40L)
+                }
+                voiceDeckA?.pause()
+                voiceDeckB?.pause()
             }
             LaunchedEffect(bassLevel, trebleLevel) {
                 effectsA?.setBass(bassLevel); effectsB?.setBass(bassLevel)
                 effectsA?.setTreble(trebleLevel); effectsB?.setTreble(trebleLevel)
+            }
+
+            fun separateDeck(deck: String) {
+                val source = if (deck == "A") uriA else uriB
+                if (source == null) { stemStatus = "Load a song on Deck " + deck + " first"; return }
+                if (stemBusy) return
+                stemBusy = true
+                stemStatus = "Deck " + deck + " • starting AI separation"
+                scope.launch {
+                    try {
+                        val result = StemSeparationManager.separateTrack(this@MainActivity, source, deck) { status -> stemStatus = "Deck " + deck + " • " + status }
+                        val instrumental = withContext(Dispatchers.IO) {
+                            StemMixdown.createInstrumental(result.stems, java.io.File(result.directory, "instrumental.wav"))
+                        }
+                        val vocal = result.stems["vocals"] ?: error("Vocal stem missing")
+                        val musicPlayer = if (deck == "A") deckA else deckB
+                        val voicePlayer = if (deck == "A") voiceDeckA else voiceDeckB
+                        val wasPlaying = musicPlayer?.isPlaying == true
+                        val position = musicPlayer?.currentPosition ?: 0L
+                        musicPlayer?.pause(); voicePlayer?.pause()
+                        musicPlayer?.setMediaItem(MediaItem.fromUri(Uri.fromFile(instrumental)))
+                        voicePlayer?.setMediaItem(MediaItem.fromUri(Uri.fromFile(vocal)))
+                        musicPlayer?.prepare(); voicePlayer?.prepare()
+                        musicPlayer?.seekTo(position); voicePlayer?.seekTo(position)
+                        if (deck == "A") stemReadyA = true else stemReadyB = true
+                        if (wasPlaying) { musicPlayer?.play(); voicePlayer?.play() }
+                        stemStatus = "Deck " + deck + " • vocals + instrumental ready (6 AI stems)"
+                    } catch (error: Exception) {
+                        stemStatus = "Deck " + deck + " • separation failed: " + (error.localizedMessage ?: "unknown error")
+                    } finally { stemBusy = false }
+                }
             }
 
             fun analyzeTracks() {
@@ -297,6 +369,20 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onLoadA = { pickerA.launch(arrayOf("audio/*")) },
+                    onSeparateA = { separateDeck("A") },
+                    onSeparateB = { separateDeck("B") },
+                    stemBusy = stemBusy,
+                    stemStatus = stemStatus,
+                    stemReadyA = stemReadyA,
+                    stemReadyB = stemReadyB,
+                    voiceGainA = voiceGainA,
+                    voiceGainB = voiceGainB,
+                    instrumentGainA = instrumentGainA,
+                    instrumentGainB = instrumentGainB,
+                    onVoiceGainA = { voiceGainA = it },
+                    onVoiceGainB = { voiceGainB = it },
+                    onInstrumentGainA = { instrumentGainA = it },
+                    onInstrumentGainB = { instrumentGainB = it },
                     onLoadB = { pickerB.launch(arrayOf("audio/*")) },
                     queueCount = queueUris.size,
                     queueTracks = queueUris.map { it.lastPathSegment?.substringAfterLast('/') ?: "Audio track" },
@@ -461,13 +547,13 @@ class MainActivity : ComponentActivity() {
                     onPlayA = {
                         if (uriA != null) {
                             if (deckA?.isPlaying == true) { deckA?.pause(); playingA = false }
-                            else { deckA?.play(); playingA = true }
+                            else { deckA?.play(); if (stemReadyA) voiceDeckA?.play(); playingA = true }
                         }
                     },
                     onPlayB = {
                         if (uriB != null) {
                             if (deckB?.isPlaying == true) { deckB?.pause(); playingB = false }
-                            else { deckB?.play(); playingB = true }
+                            else { deckB?.play(); if (stemReadyB) voiceDeckB?.play(); playingB = true }
                         }
                     }
                 )
@@ -480,8 +566,12 @@ class MainActivity : ComponentActivity() {
         effectsB?.release()
         deckA?.release()
         deckB?.release()
+        voiceDeckA?.release()
+        voiceDeckB?.release()
         deckA = null
         deckB = null
+        voiceDeckA = null
+        voiceDeckB = null
         super.onDestroy()
     }
 }
