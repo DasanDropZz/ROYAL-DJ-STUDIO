@@ -67,11 +67,29 @@ object AutoMixEngine {
         // Analyze the full queue before starting playback so long decodes cannot
         // consume the outgoing song while its next track is being prepared.
         val analyses = tracks.mapIndexed { index, uri -> analyze(uri, "track ${index + 1}") }
-        val targetRms = analyses.first().rms
-        var outgoingGrid = analyses.first().grid
+        // Keep the user's first selection as the opener, then arrange the rest
+        // by nearest BPM with a small loudness-continuity penalty.
+        val orderedIndices = mutableListOf(0)
+        val remaining = (1 until tracks.size).toMutableList()
+        while (remaining.isNotEmpty()) {
+            val current = analyses[orderedIndices.last()]
+            val chosen = remaining.minByOrNull { candidate ->
+                val candidateAnalysis = analyses[candidate]
+                val tempoDistance = abs(candidateAnalysis.grid.bpm - current.grid.bpm) /
+                    current.grid.bpm.coerceAtLeast(1.0)
+                val loudnessDistance = abs(ln(candidateAnalysis.rms / current.rms))
+                tempoDistance + 0.12 * loudnessDistance
+            } ?: break
+            orderedIndices.add(chosen)
+            remaining.remove(chosen)
+        }
+        val orderedTracks = orderedIndices.map { tracks[it] }
+        val orderedAnalyses = orderedIndices.map { analyses[it] }
+        var outgoingGrid = orderedAnalyses.first().grid
+        var outgoingRms = orderedAnalyses.first().rms
         var outgoingGain = 1f
 
-        load(outgoing, tracks.first(), "track 1")
+        load(outgoing, orderedTracks.first(), "track 1")
         outgoing.volume = outgoingGain
         outgoingEffects?.setBass(baseBass)
         outgoing.play()
@@ -82,7 +100,7 @@ object AutoMixEngine {
             val index = nextIndex
             load(incoming, orderedTracks[index], "track ${index + 1}")
             val next = orderedAnalyses[index]
-            val incomingGain = (targetRms / next.rms).coerceIn(0.65, 1.35).toFloat()
+            val incomingGain = (outgoingRms / next.rms).coerceIn(0.65, 1.35).toFloat()
             mixOnce(
                 outgoing, incoming,
                 outgoingGrid.bpm, next.grid.bpm,
@@ -98,6 +116,7 @@ object AutoMixEngine {
             outgoingEffects = incomingEffects
             incomingEffects = oldEffects
             outgoingGrid = next.grid
+            outgoingRms = next.rms
             outgoingGain = incomingGain
             nextIndex = (nextIndex + 1) % orderedTracks.size
             onStatus("AUTO DJ • continuous mix • next track selected by tempo + loudness")
