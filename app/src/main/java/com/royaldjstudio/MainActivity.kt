@@ -248,23 +248,29 @@ class MainActivity : ComponentActivity() {
                             deckA?.volume = 1f
                             deckB?.volume = 0f
                             analysisMessage = "Auto DJ stopped"
-                        } else if (uriA == null || uriB == null || bpmA == null || bpmB == null) {
-                            analysisMessage = "Load both tracks and run ANALYZE TRACKS before Auto DJ"
+                        } else if (queueUris.size < 2 && (uriA == null || uriB == null || bpmA == null || bpmB == null)) {
+                            analysisMessage = "Add at least two queue tracks, or load two tracks and analyze them before Auto DJ"
                         } else {
                             autoDj = true
                             autoMixJob?.cancel()
                             autoMixJob = scope.launch {
                                 try {
-                                    AutoMixEngine.mixOnce(
-                                        deckA ?: error("Deck A unavailable"),
-                                        deckB ?: error("Deck B unavailable"),
-                                        bpmA ?: error("Analyze Deck A first"),
-                                        bpmB ?: error("Analyze Deck B first"),
-                                        firstBeatA,
-                                        firstBeatB
-                                    ) { status -> analysisMessage = status }
-                                    playingA = false
-                                    playingB = true
+                                    if (queueUris.size >= 2) {
+                                        AutoMixEngine.mixQueue(this@MainActivity, deckA ?: error("Deck A unavailable"), deckB ?: error("Deck B unavailable"), queueUris) { status -> analysisMessage = status }
+                                        playingA = queueUris.size % 2 == 1
+                                        playingB = !playingA
+                                    } else {
+                                        AutoMixEngine.mixOnce(
+                                            deckA ?: error("Deck A unavailable"),
+                                            deckB ?: error("Deck B unavailable"),
+                                            bpmA ?: error("Analyze Deck A first"),
+                                            bpmB ?: error("Analyze Deck B first"),
+                                            firstBeatA,
+                                            firstBeatB
+                                        ) { status -> analysisMessage = status }
+                                        playingA = false
+                                        playingB = true
+                                    }
                                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                     throw cancelled
                                 } catch (error: Exception) {
