@@ -1,6 +1,7 @@
 package com.royaldjstudio.engine
 
 import android.content.Context
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -41,7 +42,7 @@ object AudioPcmDecoder {
             var totalSamples = 0
             var outputSampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var outputChannels = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            var pcmEncoding = MediaFormat.ENCODING_PCM_16BIT
+            var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
             var inputDone = false
             var outputDone = false
             val info = MediaCodec.BufferInfo()
@@ -79,7 +80,7 @@ object AudioPcmDecoder {
                             buffer.position(info.offset)
                             buffer.limit(info.offset + info.size)
                             val view = buffer.slice().order(ByteOrder.nativeOrder())
-                            val bytesPerSample = if (pcmEncoding == MediaFormat.ENCODING_PCM_FLOAT) 4 else 2
+                            val bytesPerSample = if (pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
                             val frameCount = info.size / (bytesPerSample * outputChannels.coerceAtLeast(1))
                             val mono = FloatArray(frameCount)
                             for (frame in 0 until frameCount) {
