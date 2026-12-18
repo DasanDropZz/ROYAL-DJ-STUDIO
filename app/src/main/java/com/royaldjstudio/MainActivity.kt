@@ -229,10 +229,8 @@ class MainActivity : ComponentActivity() {
                             if (!voice.isPlaying) voice.play()
                             if (kotlin.math.abs(voice.currentPosition - music.currentPosition) > 70L) voice.seekTo(music.currentPosition)
                             voice.playbackParameters = music.playbackParameters
-                            val baseGain = if (instrumentGainB > 0.001f) music.volume / instrumentGainB else crossfade
-                            voice.volume = (baseGain * voiceGainB).coerceIn(0f, 1f)
-                            val baseGain = if (instrumentGainA > 0.001f) music.volume / instrumentGainA else 1f - crossfade
-                            voice.volume = (baseGain * voiceGainA).coerceIn(0f, 1f)
+                            val baseGainA = if (instrumentGainA > 0.001f) music.volume / instrumentGainA else 1f - crossfade
+                            voice.volume = (baseGainA * voiceGainA).coerceIn(0f, 1f)
                         } else if (voice.isPlaying) voice.pause()
                     }
                     if (stemReadyB) voiceDeckB?.let { voice ->
@@ -241,6 +239,8 @@ class MainActivity : ComponentActivity() {
                             if (!voice.isPlaying) voice.play()
                             if (kotlin.math.abs(voice.currentPosition - music.currentPosition) > 70L) voice.seekTo(music.currentPosition)
                             voice.playbackParameters = music.playbackParameters
+                            val baseGainB = if (instrumentGainB > 0.001f) music.volume / instrumentGainB else crossfade
+                            voice.volume = (baseGainB * voiceGainB).coerceIn(0f, 1f)
                         } else if (voice.isPlaying) voice.pause()
                     }
                     kotlinx.coroutines.delay(40L)
