@@ -229,6 +229,10 @@ class MainActivity : ComponentActivity() {
                             if (!voice.isPlaying) voice.play()
                             if (kotlin.math.abs(voice.currentPosition - music.currentPosition) > 70L) voice.seekTo(music.currentPosition)
                             voice.playbackParameters = music.playbackParameters
+                            val baseGain = if (instrumentGainB > 0.001f) music.volume / instrumentGainB else crossfade
+                            voice.volume = (baseGain * voiceGainB).coerceIn(0f, 1f)
+                            val baseGain = if (instrumentGainA > 0.001f) music.volume / instrumentGainA else 1f - crossfade
+                            voice.volume = (baseGain * voiceGainA).coerceIn(0f, 1f)
                         } else if (voice.isPlaying) voice.pause()
                     }
                     if (stemReadyB) voiceDeckB?.let { voice ->
@@ -257,7 +261,9 @@ class MainActivity : ComponentActivity() {
                 stemStatus = "Deck " + deck + " • starting AI separation"
                 scope.launch {
                     try {
-                        val result = StemSeparationManager.separateTrack(this@MainActivity, source, deck) { status -> stemStatus = "Deck " + deck + " • " + status }
+                        val result = StemSeparationManager.separateTrack(this@MainActivity, source, deck) { status ->
+                            scope.launch { stemStatus = "Deck " + deck + " • " + status }
+                        }
                         val instrumental = withContext(Dispatchers.IO) {
                             StemMixdown.createInstrumental(result.stems, java.io.File(result.directory, "instrumental.wav"))
                         }
