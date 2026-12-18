@@ -323,7 +323,7 @@ class MainActivity : ComponentActivity() {
                             playingA = false
                             playingB = false
                             analysisMessage = "Auto DJ stopped"
-                        } else if (queueUris.size < 2 && (uriA == null || uriB == null || bpmA == null || bpmB == null)) {
+                        } else if (queueUris.size < 2 && (uriA == null || uriB == null)) {
                             analysisMessage = "Add at least two queue tracks, or load two tracks and analyze them before Auto DJ"
                         } else {
                             autoDj = true
