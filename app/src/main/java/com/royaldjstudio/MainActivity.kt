@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
                 voiceDeckA?.volume = gainA * voiceGainA
                 voiceDeckB?.volume = gainB * voiceGainB
             }
-            LaunchedEffect(playingA, playingB, stemReadyA, stemReadyB) {
+            LaunchedEffect(playingA, playingB, stemReadyA, stemReadyB, voiceGainA, voiceGainB, instrumentGainA, instrumentGainB, crossfade) {
                 while (playingA || playingB) {
                     if (stemReadyA) voiceDeckA?.let { voice ->
                         val music = deckA
