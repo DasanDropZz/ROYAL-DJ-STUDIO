@@ -38,13 +38,8 @@ object AutoMixEngine {
         var outgoingEffects = effectsA
         var incomingEffects = effectsB
 
-        suspend fun loadAndAnalyze(player: ExoPlayer, uri: Uri, label: String): TrackAnalysis {
-            player.setMediaItem(MediaItem.fromUri(uri))
-            player.prepare()
-            onStatus("AUTO DJ • loading and analyzing $label")
-            withTimeout(30_000L) {
-                while (player.playbackState != Player.STATE_READY) delay(100)
-            }
+        suspend fun analyze(uri: Uri, label: String): TrackAnalysis {
+            onStatus("AUTO DJ • analyzing $label before playback")
             val pcm = withContext(Dispatchers.IO) { AudioPcmDecoder.decode(context, uri) }
             val grid = withContext(Dispatchers.Default) {
                 BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate)
@@ -58,16 +53,30 @@ object AutoMixEngine {
             return TrackAnalysis(grid, rms)
         }
 
-        val first = loadAndAnalyze(outgoing, tracks.first(), "track 1")
-        val targetRms = first.rms
-        var outgoingGrid = first.grid
+        suspend fun load(player: ExoPlayer, uri: Uri, label: String) {
+            player.setMediaItem(MediaItem.fromUri(uri))
+            player.prepare()
+            onStatus("AUTO DJ • preparing $label")
+            withTimeout(30_000L) {
+                while (player.playbackState != Player.STATE_READY) delay(100)
+            }
+        }
+
+        // Analyze the full queue before starting playback so long decodes cannot
+        // consume the outgoing song while its next track is being prepared.
+        val analyses = tracks.mapIndexed { index, uri -> analyze(uri, "track ${index + 1}") }
+        val targetRms = analyses.first().rms
+        var outgoingGrid = analyses.first().grid
         var outgoingGain = 1f
+
+        load(outgoing, tracks.first(), "track 1")
         outgoing.volume = outgoingGain
         outgoingEffects?.setBass(baseBass)
         outgoing.play()
 
         for (index in 1 until tracks.size) {
-            val next = loadAndAnalyze(incoming, tracks[index], "track ${index + 1}")
+            load(incoming, tracks[index], "track ${index + 1}")
+            val next = analyses[index]
             val incomingGain = (targetRms / next.rms).coerceIn(0.65, 1.35).toFloat()
             mixOnce(
                 outgoing, incoming,
