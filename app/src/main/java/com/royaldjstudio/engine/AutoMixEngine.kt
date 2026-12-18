@@ -158,6 +158,11 @@ object AutoMixEngine {
         awaitReady(deckA, "Deck A")
         awaitReady(deckB, "Deck B")
 
+        // If the user manually started both decks before enabling Auto DJ,
+        // park the incoming deck silently until its quantized transition point.
+        deckB.pause()
+        deckB.volume = 0f
+
         val bpmA = gridA.bpm
         val bpmB = gridB.bpm
         if (!bpmA.isFinite() || !bpmB.isFinite() || bpmA <= 0.0 || bpmB <= 0.0) {
