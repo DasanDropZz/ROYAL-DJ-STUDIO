@@ -29,6 +29,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import com.royaldjstudio.engine.AudioPcmDecoder
 import com.royaldjstudio.engine.BeatAnalyzer
+import com.royaldjstudio.engine.AutoMixEngine
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
             var playingA by remember { mutableStateOf(false) }
             var playingB by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
+            var autoMixJob by remember { mutableStateOf<Job?>(null) }
 
             val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 uri?.let {
@@ -140,7 +143,39 @@ class MainActivity : ComponentActivity() {
                     onLoadB = { pickerB.launch(arrayOf("audio/*")) },
                     onAnalyze = { analyzeTracks() },
                     onCrossfade = { crossfade = it },
-                    onAutoDj = { autoDj = it },
+                    onAutoDj = { enabled ->
+                        if (!enabled) {
+                            autoMixJob?.cancel()
+                            autoMixJob = null
+                            autoDj = false
+                            deckA?.volume = 1f
+                            deckB?.volume = 0f
+                            analysisMessage = "Auto DJ stopped"
+                        } else if (uriA == null || uriB == null || bpmA == null || bpmB == null) {
+                            analysisMessage = "Load both tracks and run ANALYZE TRACKS before Auto DJ"
+                        } else {
+                            autoDj = true
+                            autoMixJob?.cancel()
+                            autoMixJob = scope.launch {
+                                try {
+                                    AutoMixEngine.mixOnce(
+                                        deckA ?: error("Deck A unavailable"),
+                                        deckB ?: error("Deck B unavailable"),
+                                        bpmA ?: error("Analyze Deck A first"),
+                                        bpmB ?: error("Analyze Deck B first")
+                                    ) { status -> analysisMessage = status }
+                                    playingA = false
+                                    playingB = true
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    analysisMessage = "Auto DJ stopped: " + (error.localizedMessage ?: "mix error")
+                                } finally {
+                                    autoDj = false
+                                }
+                            }
+                        }
+                    },
                     onPlayA = {
                         if (uriA != null) {
                             if (deckA?.isPlaying == true) { deckA?.pause(); playingA = false }
@@ -244,7 +279,7 @@ private fun RaveScreen(
             ) {
                 Column {
                     Text("AI AUTO DJ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp, letterSpacing = 1.sp)
-                    Text(if (autoDj) "AUTO DJ ARMED • MIX ENGINE IN PROGRESS" else "SMART CUT + BEAT SYNC + TRANSITIONS", color = Muted, fontSize = 9.sp)
+                    Text(if (autoDj) "AUTO MIX RUNNING • BEAT-MATCHED CROSSFADE" else "LOAD 2 TRACKS • ANALYZE • START AUTO DJ", color = Muted, fontSize = 9.sp)
                 }
                 Box(Modifier.size(44.dp).clip(CircleShape).background(if (autoDj) Cyan else Purple), contentAlignment = Alignment.Center) {
                     Text(if (autoDj) "ON" else "OFF", color = Night, fontWeight = FontWeight.Black, fontSize = 11.sp)
