@@ -33,6 +33,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.royaldjstudio.engine.AudioPcmDecoder
 import com.royaldjstudio.engine.BeatAnalyzer
 import com.royaldjstudio.engine.AutoMixEngine
+import com.royaldjstudio.engine.DeckAudioEffects
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -47,6 +48,8 @@ private val Muted = Color(0xFF9292AD)
 class MainActivity : ComponentActivity() {
     private var deckA: ExoPlayer? = null
     private var deckB: ExoPlayer? = null
+    private var effectsA: DeckAudioEffects? = null
+    private var effectsB: DeckAudioEffects? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +65,8 @@ class MainActivity : ComponentActivity() {
             var analysisMessage by remember { mutableStateOf("Load tracks, then analyze their beat grids") }
             var analyzing by remember { mutableStateOf(false) }
             var crossfade by remember { mutableFloatStateOf(0.5f) }
+            var bassLevel by remember { mutableFloatStateOf(0.5f) }
+            var trebleLevel by remember { mutableFloatStateOf(0.5f) }
             var autoDj by remember { mutableStateOf(false) }
             var playingA by remember { mutableStateOf(false) }
             var playingB by remember { mutableStateOf(false) }
@@ -89,6 +94,7 @@ class MainActivity : ComponentActivity() {
                     trackA = it.lastPathSegment?.substringAfterLast('/') ?: "TRACK A"
                     deckA?.setMediaItem(MediaItem.fromUri(it))
                     deckA?.prepare()
+                    attachEffects()
                 }
             }
             val multiPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -132,12 +138,31 @@ class MainActivity : ComponentActivity() {
                     trackB = it.lastPathSegment?.substringAfterLast('/') ?: "TRACK B"
                     deckB?.setMediaItem(MediaItem.fromUri(it))
                     deckB?.prepare()
+                    attachEffects()
                 }
             }
 
             LaunchedEffect(crossfade) {
                 deckA?.volume = (1f - crossfade).coerceIn(0f, 1f)
                 deckB?.volume = crossfade.coerceIn(0f, 1f)
+            }
+            LaunchedEffect(bassLevel, trebleLevel) {
+                effectsA?.setBass(bassLevel); effectsB?.setBass(bassLevel)
+                effectsA?.setTreble(trebleLevel); effectsB?.setTreble(trebleLevel)
+            }
+            fun attachEffects() {
+                deckA?.let { player ->
+                    if (player.audioSessionId != 0) {
+                        effectsA?.release()
+                        effectsA = DeckAudioEffects(player.audioSessionId).also { it.setBass(bassLevel); it.setTreble(trebleLevel) }
+                    }
+                }
+                deckB?.let { player ->
+                    if (player.audioSessionId != 0) {
+                        effectsB?.release()
+                        effectsB = DeckAudioEffects(player.audioSessionId).also { it.setBass(bassLevel); it.setTreble(trebleLevel) }
+                    }
+                }
             }
 
             fun analyzeTracks() {
@@ -202,6 +227,10 @@ class MainActivity : ComponentActivity() {
                     onAddFolder = { folderPicker.launch(null) },
                     onAnalyze = { analyzeTracks() },
                     onCrossfade = { crossfade = it },
+                    bassLevel = bassLevel,
+                    trebleLevel = trebleLevel,
+                    onBassChange = { bassLevel = it },
+                    onTrebleChange = { trebleLevel = it },
                     onAutoDj = { enabled ->
                         if (!enabled) {
                             autoMixJob?.cancel()
@@ -253,6 +282,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        effectsA?.release()
+        effectsB?.release()
         deckA?.release()
         deckB?.release()
         deckA = null
@@ -278,6 +309,10 @@ private fun RaveScreen(
     analysisMessage: String,
     analyzing: Boolean,
     crossfade: Float,
+    bassLevel: Float,
+    trebleLevel: Float,
+    onBassChange: (Float) -> Unit,
+    onTrebleChange: (Float) -> Unit,
     autoDj: Boolean,
     playingA: Boolean,
     playingB: Boolean,
@@ -347,6 +382,14 @@ private fun RaveScreen(
                     Text("DECK A", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Text("DECK B", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("MASTER EQ • DEVICE DSP", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                Text("Bass and treble effects depend on Android audio hardware support.", color = Muted, fontSize = 9.sp)
+                Text("BASS", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Slider(value = bassLevel, onValueChange = onBassChange, colors = SliderDefaults.colors(thumbColor = Cyan, activeTrackColor = Cyan))
+                Text("TREBLE", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Slider(value = trebleLevel, onValueChange = onTrebleChange, colors = SliderDefaults.colors(thumbColor = Purple, activeTrackColor = Purple))
             }
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
