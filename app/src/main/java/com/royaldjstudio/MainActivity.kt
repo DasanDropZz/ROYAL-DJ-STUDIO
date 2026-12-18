@@ -72,6 +72,10 @@ class MainActivity : ComponentActivity() {
             var autoDj by remember { mutableStateOf(false) }
             var playingA by remember { mutableStateOf(false) }
             var playingB by remember { mutableStateOf(false) }
+            var loopBeatsA by remember { mutableIntStateOf(0) }
+            var loopBeatsB by remember { mutableIntStateOf(0) }
+            var loopStartA by remember { mutableLongStateOf(0L) }
+            var loopStartB by remember { mutableLongStateOf(0L) }
             var waveformA by remember { mutableStateOf(emptyList<Float>()) }
             var waveformB by remember { mutableStateOf(emptyList<Float>()) }
             var progressA by remember { mutableFloatStateOf(0f) }
@@ -87,6 +91,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var autoMixJob by remember { mutableStateOf<Job?>(null) }
+
+            LaunchedEffect(loopBeatsA, loopStartA, bpmA, playingA) {
+                while (loopBeatsA > 0 && playingA) {
+                    val beatMs = (60_000.0 / (bpmA ?: 120.0)).toLong().coerceAtLeast(100L)
+                    val loopEnd = loopStartA + beatMs * loopBeatsA
+                    if ((deckA?.currentPosition ?: 0L) >= loopEnd) deckA?.seekTo(loopStartA)
+                    kotlinx.coroutines.delay(20L)
+                }
+            }
+            LaunchedEffect(loopBeatsB, loopStartB, bpmB, playingB) {
+                while (loopBeatsB > 0 && playingB) {
+                    val beatMs = (60_000.0 / (bpmB ?: 120.0)).toLong().coerceAtLeast(100L)
+                    val loopEnd = loopStartB + beatMs * loopBeatsB
+                    if ((deckB?.currentPosition ?: 0L) >= loopEnd) deckB?.seekTo(loopStartB)
+                    kotlinx.coroutines.delay(20L)
+                }
+            }
             fun attachEffects() {
                 deckA?.let { player ->
                     if (player.audioSessionId != 0) {
@@ -225,6 +246,16 @@ class MainActivity : ComponentActivity() {
                     autoDj = autoDj,
                     playingA = playingA,
                     playingB = playingB,
+                    loopBeatsA = loopBeatsA,
+                    loopBeatsB = loopBeatsB,
+                    onLoopA = { beats ->
+                        if (loopBeatsA == beats) loopBeatsA = 0
+                        else { loopStartA = deckA?.currentPosition ?: 0L; loopBeatsA = beats }
+                    },
+                    onLoopB = { beats ->
+                        if (loopBeatsB == beats) loopBeatsB = 0
+                        else { loopStartB = deckB?.currentPosition ?: 0L; loopBeatsB = beats }
+                    },
                     onLoadA = { pickerA.launch(arrayOf("audio/*")) },
                     onLoadB = { pickerB.launch(arrayOf("audio/*")) },
                     queueCount = queueUris.size,
@@ -359,6 +390,10 @@ private fun RaveScreen(
     autoDj: Boolean,
     playingA: Boolean,
     playingB: Boolean,
+    loopBeatsA: Int,
+    loopBeatsB: Int,
+    onLoopA: (Int) -> Unit,
+    onLoopB: (Int) -> Unit,
     onLoadA: () -> Unit,
     onLoadB: () -> Unit,
     onAnalyze: () -> Unit,
@@ -404,8 +439,8 @@ private fun RaveScreen(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DeckCard("DECK A", trackA, bpmA, playingA, waveformA, progressA, Cyan, onLoadA, onPlayA, Modifier.weight(1f))
-                DeckCard("DECK B", trackB, bpmB, playingB, waveformB, progressB, Purple, onLoadB, onPlayB, Modifier.weight(1f))
+                DeckCard("DECK A", trackA, bpmA, playingA, waveformA, progressA, Cyan, loopBeatsA, onLoopA, onLoadA, onPlayA, Modifier.weight(1f))
+                DeckCard("DECK B", trackB, bpmB, playingB, waveformB, progressB, Purple, loopBeatsB, onLoopB, onLoadB, onPlayB, Modifier.weight(1f))
             }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
@@ -472,6 +507,8 @@ private fun DeckCard(
     waveform: List<Float>,
     progress: Float,
     accent: Color,
+    loopBeats: Int,
+    onLoopSelect: (Int) -> Unit,
     onLoad: () -> Unit,
     onPlay: () -> Unit,
     modifier: Modifier = Modifier
@@ -510,6 +547,23 @@ private fun DeckCard(
         }
         Text(track, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
         Text(bpm?.let { "%.1f BPM".format(it) } ?: "BPM --", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("BEAT LOOP", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            listOf(2, 4, 8, 16).forEach { beats ->
+                val selected = loopBeats == beats
+                OutlinedButton(
+                    onClick = { onLoopSelect(beats) },
+                    modifier = Modifier.weight(1f).height(32.dp),
+                    contentPadding = PaddingValues(0.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (selected) accent else Color.Transparent,
+                        contentColor = if (selected) Night else accent
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = if (selected) 1f else 0.55f))
+                ) { Text("$beats", fontSize = 10.sp, fontWeight = FontWeight.Black) }
+            }
+        }
+        Text(if (loopBeats > 0) "$loopBeats BEAT LOOP ACTIVE • TAP AGAIN TO OFF" else "LOOP OFF", color = if (loopBeats > 0) accent else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
         Button(onClick = onLoad, modifier = Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = .18f), contentColor = accent)) {
             Text("＋ LOAD", fontSize = 10.sp, fontWeight = FontWeight.Black)
         }
