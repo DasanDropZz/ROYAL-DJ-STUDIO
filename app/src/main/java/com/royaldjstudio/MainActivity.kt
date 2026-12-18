@@ -306,6 +306,61 @@ class MainActivity : ComponentActivity() {
                     onAddTracks = { multiPicker.launch(arrayOf("audio/*")) },
                     onAddFolder = { folderPicker.launch(null) },
                     onAnalyze = { analyzeTracks() },
+                    onBeatSync = {
+                        val sourceA = uriA
+                        val sourceB = uriB
+                        val playerA = deckA
+                        val playerB = deckB
+                        if (sourceA == null || sourceB == null || playerA == null || playerB == null) {
+                            analysisMessage = "BEAT SYNC • Load songs on both Deck A and Deck B"
+                        } else {
+                            scope.launch {
+                                try {
+                                    analysisMessage = "BEAT SYNC • detecting both beat grids…"
+                                    val gridA = if (bpmA != null && bpmA!! > 0.0) {
+                                        com.royaldjstudio.engine.BeatGrid(bpmA!!, 60.0 / bpmA!!, firstBeatA, 0.5)
+                                    } else withContext(Dispatchers.IO) {
+                                        val pcm = AudioPcmDecoder.decode(this@MainActivity, sourceA)
+                                        BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate)
+                                            ?: error("Could not detect Deck A beats")
+                                    }
+                                    val gridB = if (bpmB != null && bpmB!! > 0.0) {
+                                        com.royaldjstudio.engine.BeatGrid(bpmB!!, 60.0 / bpmB!!, firstBeatB, 0.5)
+                                    } else withContext(Dispatchers.IO) {
+                                        val pcm = AudioPcmDecoder.decode(this@MainActivity, sourceB)
+                                        BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate)
+                                            ?: error("Could not detect Deck B beats")
+                                    }
+                                    bpmA = gridA.bpm
+                                    bpmB = gridB.bpm
+                                    firstBeatA = gridA.firstBeatSeconds
+                                    firstBeatB = gridB.firstBeatSeconds
+                                    val targetBpm = gridB.bpm.coerceIn(gridA.bpm * 0.92, gridA.bpm * 1.08)
+                                    playerB.playbackParameters = androidx.media3.common.PlaybackParameters((targetBpm / gridB.bpm).toFloat())
+                                    playerA.setSeekParameters(SeekParameters.EXACT)
+                                    playerB.setSeekParameters(SeekParameters.EXACT)
+                                    if (!playerA.isPlaying) playerA.play()
+                                    val beatMs = 60_000.0 / gridA.bpm
+                                    val phaseMs = gridA.firstBeatSeconds * 1000.0
+                                    val positionMs = playerA.currentPosition.toDouble()
+                                    val elapsedBeats = ((positionMs - phaseMs) / beatMs).coerceAtLeast(0.0)
+                                    val nextBeatMs = phaseMs + (kotlin.math.floor(elapsedBeats) + 1.0) * beatMs
+                                    val waitMs = (nextBeatMs - positionMs).coerceIn(0.0, beatMs)
+                                    analysisMessage = "BEAT SYNC • waiting for Deck A beat…"
+                                    kotlinx.coroutines.delay(waitMs.toLong())
+                                    playerB.pause()
+                                    playerB.seekTo((gridB.firstBeatSeconds * 1000.0).toLong().coerceAtLeast(0L))
+                                    playerB.volume = 1f
+                                    playerB.play()
+                                    playingA = true
+                                    playingB = true
+                                    analysisMessage = "BEAT SYNC ACTIVE • A %.1f BPM • B matched to %.1f BPM".format(gridA.bpm, targetBpm)
+                                } catch (error: Exception) {
+                                    analysisMessage = "BEAT SYNC failed: ${error.localizedMessage ?: "beat detection error"}"
+                                }
+                            }
+                        }
+                    },
                     onCrossfade = { crossfade = it },
                     bassLevel = bassLevel,
                     trebleLevel = trebleLevel,
@@ -464,7 +519,7 @@ private fun RaveScreen(
     onLoopB: (Int) -> Unit,
     onLoadA: () -> Unit,
     onLoadB: () -> Unit,
-    onAnalyze: () -> Unit,
+    onAnalyze: () -> Unit,\n    onBeatSync: () -> Unit,
     onCrossfade: (Float) -> Unit,
     onAutoDj: (Boolean) -> Unit,
     onPlayA: () -> Unit,
@@ -525,6 +580,10 @@ private fun RaveScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = Night)) {
                     if (analyzing) CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp, color = Night)
                     else Text("ANALYZE TRACKS", fontWeight = FontWeight.Black)
+                }
+                OutlinedButton(onClick = onBeatSync, enabled = !analyzing, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)) {
+                    Text("♫  BEAT SYNC • ALIGN DECK A + B", fontWeight = FontWeight.Black)
                 }
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
