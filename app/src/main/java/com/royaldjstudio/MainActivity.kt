@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
+import androidx.media3.common.SeekParameters
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.documentfile.provider.DocumentFile
 import com.royaldjstudio.engine.AudioPcmDecoder
@@ -92,20 +93,31 @@ class MainActivity : ComponentActivity() {
             }
             var autoMixJob by remember { mutableStateOf<Job?>(null) }
 
+            // Exact decoder seek plus fractional beat duration prevents integer-BPM drift.
             LaunchedEffect(loopBeatsA, loopStartA, bpmA, playingA) {
-                while (loopBeatsA > 0 && playingA) {
-                    val beatMs = (60_000.0 / (bpmA ?: 120.0)).toLong().coerceAtLeast(100L)
-                    val loopEnd = loopStartA + beatMs * loopBeatsA
-                    if ((deckA?.currentPosition ?: 0L) >= loopEnd) deckA?.seekTo(loopStartA)
-                    kotlinx.coroutines.delay(20L)
+                val player = deckA
+                val tempo = bpmA
+                if (loopBeatsA > 0 && playingA && player != null && tempo != null && tempo > 0.0) {
+                    player.setSeekParameters(SeekParameters.EXACT)
+                    val beatMs = 60_000.0 / tempo
+                    val endMs = loopStartA + beatMs * loopBeatsA
+                    while (loopBeatsA > 0 && playingA) {
+                        if (player.currentPosition.toDouble() >= endMs) player.seekTo(loopStartA)
+                        kotlinx.coroutines.delay(8L)
+                    }
                 }
             }
             LaunchedEffect(loopBeatsB, loopStartB, bpmB, playingB) {
-                while (loopBeatsB > 0 && playingB) {
-                    val beatMs = (60_000.0 / (bpmB ?: 120.0)).toLong().coerceAtLeast(100L)
-                    val loopEnd = loopStartB + beatMs * loopBeatsB
-                    if ((deckB?.currentPosition ?: 0L) >= loopEnd) deckB?.seekTo(loopStartB)
-                    kotlinx.coroutines.delay(20L)
+                val player = deckB
+                val tempo = bpmB
+                if (loopBeatsB > 0 && playingB && player != null && tempo != null && tempo > 0.0) {
+                    player.setSeekParameters(SeekParameters.EXACT)
+                    val beatMs = 60_000.0 / tempo
+                    val endMs = loopStartB + beatMs * loopBeatsB
+                    while (loopBeatsB > 0 && playingB) {
+                        if (player.currentPosition.toDouble() >= endMs) player.seekTo(loopStartB)
+                        kotlinx.coroutines.delay(8L)
+                    }
                 }
             }
             fun attachEffects() {
@@ -249,12 +261,40 @@ class MainActivity : ComponentActivity() {
                     loopBeatsA = loopBeatsA,
                     loopBeatsB = loopBeatsB,
                     onLoopA = { beats ->
-                        if (loopBeatsA == beats) loopBeatsA = 0
-                        else { loopStartA = deckA?.currentPosition ?: 0L; loopBeatsA = beats }
+                        if (loopBeatsA == beats) {
+                            loopBeatsA = 0
+                        } else if (bpmA == null || bpmA!! <= 0.0) {
+                            analysisMessage = "Analyze Deck A BPM before enabling beat loop"
+                        } else if (deckA?.mediaItemCount == 0) {
+                            analysisMessage = "Load a song on Deck A first"
+                        } else {
+                            val beatMs = 60_000.0 / bpmA!!
+                            val current = deckA?.currentPosition?.toDouble() ?: 0.0
+                            val phase = firstBeatA * 1000.0
+                            val beatsElapsed = ((current - phase) / beatMs).coerceAtLeast(0.0)
+                            val nextBeat = kotlin.math.ceil(beatsElapsed - 0.0001)
+                            loopStartA = (phase + nextBeat * beatMs).toLong().coerceAtLeast(0L)
+                            loopBeatsA = beats
+                            analysisMessage = "Deck A • $beats-beat loop quantized to detected BPM"
+                        }
                     },
                     onLoopB = { beats ->
-                        if (loopBeatsB == beats) loopBeatsB = 0
-                        else { loopStartB = deckB?.currentPosition ?: 0L; loopBeatsB = beats }
+                        if (loopBeatsB == beats) {
+                            loopBeatsB = 0
+                        } else if (bpmB == null || bpmB!! <= 0.0) {
+                            analysisMessage = "Analyze Deck B BPM before enabling beat loop"
+                        } else if (deckB?.mediaItemCount == 0) {
+                            analysisMessage = "Load a song on Deck B first"
+                        } else {
+                            val beatMs = 60_000.0 / bpmB!!
+                            val current = deckB?.currentPosition?.toDouble() ?: 0.0
+                            val phase = firstBeatB * 1000.0
+                            val beatsElapsed = ((current - phase) / beatMs).coerceAtLeast(0.0)
+                            val nextBeat = kotlin.math.ceil(beatsElapsed - 0.0001)
+                            loopStartB = (phase + nextBeat * beatMs).toLong().coerceAtLeast(0L)
+                            loopBeatsB = beats
+                            analysisMessage = "Deck B • $beats-beat loop quantized to detected BPM"
+                        }
                     },
                     onLoadA = { pickerA.launch(arrayOf("audio/*")) },
                     onLoadB = { pickerB.launch(arrayOf("audio/*")) },
