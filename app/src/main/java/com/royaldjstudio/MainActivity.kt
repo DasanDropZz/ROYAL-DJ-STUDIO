@@ -62,6 +62,8 @@ class MainActivity : ComponentActivity() {
             var uriB by remember { mutableStateOf<Uri?>(null) }
             var bpmA by remember { mutableStateOf<Double?>(null) }
             var bpmB by remember { mutableStateOf<Double?>(null) }
+            var firstBeatA by remember { mutableStateOf(0.0) }
+            var firstBeatB by remember { mutableStateOf(0.0) }
             var analysisMessage by remember { mutableStateOf("Load tracks, then analyze their beat grids") }
             var analyzing by remember { mutableStateOf(false) }
             var crossfade by remember { mutableFloatStateOf(0.5f) }
@@ -187,6 +189,8 @@ class MainActivity : ComponentActivity() {
                         } else null
                         bpmA = resultA?.first?.bpm
                         bpmB = resultB?.first?.bpm
+                        firstBeatA = resultA?.first?.firstBeatSeconds ?: 0.0
+                        firstBeatB = resultB?.first?.firstBeatSeconds ?: 0.0
                         waveformA = resultA?.second ?: emptyList()
                         waveformB = resultB?.second ?: emptyList()
                         analysisMessage = buildString {
@@ -250,7 +254,9 @@ class MainActivity : ComponentActivity() {
                                         deckA ?: error("Deck A unavailable"),
                                         deckB ?: error("Deck B unavailable"),
                                         bpmA ?: error("Analyze Deck A first"),
-                                        bpmB ?: error("Analyze Deck B first")
+                                        bpmB ?: error("Analyze Deck B first"),
+                                        firstBeatA,
+                                        firstBeatB
                                     ) { status -> analysisMessage = status }
                                     playingA = false
                                     playingB = true
