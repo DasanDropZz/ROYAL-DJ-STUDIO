@@ -395,6 +395,12 @@ class MainActivity : ComponentActivity() {
                     onVoiceGainB = { voiceGainB = it },
                     onInstrumentGainA = { instrumentGainA = it },
                     onInstrumentGainB = { instrumentGainB = it },
+                    onVoiceOnlyA = { voiceGainA = 1f; instrumentGainA = 0f },
+                    onInstrumentOnlyA = { voiceGainA = 0f; instrumentGainA = 1f },
+                    onBothA = { voiceGainA = 1f; instrumentGainA = 1f },
+                    onVoiceOnlyB = { voiceGainB = 1f; instrumentGainB = 0f },
+                    onInstrumentOnlyB = { voiceGainB = 0f; instrumentGainB = 1f },
+                    onBothB = { voiceGainB = 1f; instrumentGainB = 1f },
                     onLoadB = { pickerB.launch(arrayOf("audio/*")) },
                     onSeparateA = { separateDeck("A") },
                     onSeparateB = { separateDeck("B") },
@@ -649,6 +655,12 @@ private fun RaveScreen(
     onVoiceGainB: (Float) -> Unit,
     onInstrumentGainA: (Float) -> Unit,
     onInstrumentGainB: (Float) -> Unit,
+    onVoiceOnlyA: () -> Unit,
+    onInstrumentOnlyA: () -> Unit,
+    onBothA: () -> Unit,
+    onVoiceOnlyB: () -> Unit,
+    onInstrumentOnlyB: () -> Unit,
+    onBothB: () -> Unit,
     onAnalyze: () -> Unit,
     onBeatSync: () -> Unit,
     onCrossfade: (Float) -> Unit,
@@ -707,10 +719,22 @@ private fun RaveScreen(
                         Text(if (stemReadyB) "REBUILD B STEMS" else "SEPARATE DECK B", fontSize = 9.sp, fontWeight = FontWeight.Black)
                     }
                 }
+                Text("DECK A OUTPUT MODE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    OutlinedButton(onClick = onVoiceOnlyA, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("VOICE ONLY", fontSize = 8.sp) }
+                    OutlinedButton(onClick = onInstrumentOnlyA, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("INSTRUMENT", fontSize = 8.sp) }
+                    OutlinedButton(onClick = onBothA, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("BOTH", fontSize = 8.sp) }
+                }
                 Text("DECK A • VOICE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Slider(value = voiceGainA, onValueChange = onVoiceGainA)
                 Text("DECK A • INSTRUMENTS", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Slider(value = instrumentGainA, onValueChange = onInstrumentGainA)
+                Text("DECK B OUTPUT MODE", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    OutlinedButton(onClick = onVoiceOnlyB, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("VOICE ONLY", fontSize = 8.sp) }
+                    OutlinedButton(onClick = onInstrumentOnlyB, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("INSTRUMENT", fontSize = 8.sp) }
+                    OutlinedButton(onClick = onBothB, modifier = Modifier.weight(1f), contentPadding = PaddingValues(2.dp)) { Text("BOTH", fontSize = 8.sp) }
+                }
                 Text("DECK B • VOICE", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Slider(value = voiceGainB, onValueChange = onVoiceGainB)
                 Text("DECK B • INSTRUMENTS", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
