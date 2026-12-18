@@ -121,7 +121,7 @@ object AutoMixEngine {
             outgoingEffects = incomingEffects.also { incomingEffects = outgoingEffects }
             outgoingGrid = next.grid.copy(bpm = matchedBpm, beatPeriodSeconds = 60.0 / matchedBpm)
             targetRms = next.rms * incomingGain
-            outgoingGain = 1f
+            outgoingGain = incomingGain
             nextIndex = (nextIndex + 1) % orderedTracks.size
             onStatus("AUTO DJ • transition complete • next track queued")
         }
