@@ -87,6 +87,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var autoMixJob by remember { mutableStateOf<Job?>(null) }
+            fun attachEffects() {
+                deckA?.let { player ->
+                    if (player.audioSessionId != 0) {
+                        effectsA?.release()
+                        effectsA = DeckAudioEffects(player.audioSessionId).also { it.setBass(bassLevel); it.setTreble(trebleLevel) }
+                    }
+                }
+                deckB?.let { player ->
+                    if (player.audioSessionId != 0) {
+                        effectsB?.release()
+                        effectsB = DeckAudioEffects(player.audioSessionId).also { it.setBass(bassLevel); it.setTreble(trebleLevel) }
+                    }
+                }
+            }
 
             val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 uri?.let {
@@ -153,20 +167,6 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(bassLevel, trebleLevel) {
                 effectsA?.setBass(bassLevel); effectsB?.setBass(bassLevel)
                 effectsA?.setTreble(trebleLevel); effectsB?.setTreble(trebleLevel)
-            }
-            fun attachEffects() {
-                deckA?.let { player ->
-                    if (player.audioSessionId != 0) {
-                        effectsA?.release()
-                        effectsA = DeckAudioEffects(player.audioSessionId).also { it.setBass(bassLevel); it.setTreble(trebleLevel) }
-                    }
-                }
-                deckB?.let { player ->
-                    if (player.audioSessionId != 0) {
-                        effectsB?.release()
-                        effectsB = DeckAudioEffects(player.audioSessionId).also { it.setBass(bassLevel); it.setTreble(trebleLevel) }
-                    }
-                }
             }
 
             fun analyzeTracks() {
