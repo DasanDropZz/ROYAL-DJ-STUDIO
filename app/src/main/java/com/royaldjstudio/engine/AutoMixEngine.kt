@@ -11,15 +11,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.math.abs
-import kotlin.math.ln
 
 /**
- * Phrase-aware two-deck DJ mixer with conservative tempo matching,
- * equal-power crossfades, loudness compensation, and bass handoff.
+ * Two-deck offline DJ mixer: BPM matching, bar-aligned starts and beat-length
+ * equal-power crossfades. Analysis is signal processing, not neural AI.
  */
 object AutoMixEngine {
     private data class TrackAnalysis(val grid: BeatGrid, val rms: Double)
@@ -41,11 +41,11 @@ object AutoMixEngine {
         var incomingEffects = effectsB
 
         suspend fun analyze(uri: Uri, label: String): TrackAnalysis {
-            onStatus("AUTO DJ • analyzing $label before playback")
+            onStatus("AUTO DJ • analyzing $label")
             val pcm = withContext(Dispatchers.IO) { AudioPcmDecoder.decode(context, uri) }
             val grid = withContext(Dispatchers.Default) {
                 BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate)
-                    ?: error("Could not detect a reliable beat in $label")
+                    ?: error("Beat detection failed for $label. Try a clear music track.")
             }
             val rms = withContext(Dispatchers.Default) {
                 sqrt(pcm.samples.fold(0.0) { sum, sample ->
@@ -56,80 +56,82 @@ object AutoMixEngine {
         }
 
         suspend fun load(player: ExoPlayer, uri: Uri, label: String) {
+            player.stop()
+            player.clearMediaItems()
             player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
-            onStatus("AUTO DJ • preparing $label")
-            withTimeout(30_000L) {
-                while (player.playbackState != Player.STATE_READY) delay(100)
+            onStatus("AUTO DJ • loading $label")
+            withTimeout(45_000L) {
+                while (player.playbackState != Player.STATE_READY) {
+                    if (player.playbackState == Player.STATE_IDLE) delay(50)
+                    else if (player.playbackState == Player.STATE_ENDED) error("Could not prepare $label")
+                    else delay(50)
+                }
             }
         }
 
-        // Analyze the full queue before starting playback so long decodes cannot
-        // consume the outgoing song while its next track is being prepared.
+        // Analyze the queue before playback so decoding never stalls a live transition.
         val analyses = tracks.mapIndexed { index, uri -> analyze(uri, "track ${index + 1}") }
-        // Keep the user's first selection as the opener, then arrange the rest
-        // by nearest BPM with a small loudness-continuity penalty.
         val orderedIndices = mutableListOf(0)
         val remaining = (1 until tracks.size).toMutableList()
         while (remaining.isNotEmpty()) {
             val current = analyses[orderedIndices.last()]
             val chosen = remaining.minByOrNull { candidate ->
-                val candidateAnalysis = analyses[candidate]
-                val tempoDistance = abs(candidateAnalysis.grid.bpm - current.grid.bpm) /
+                val next = analyses[candidate]
+                val tempoDistance = abs(next.grid.bpm - current.grid.bpm) /
                     current.grid.bpm.coerceAtLeast(1.0)
-                val loudnessDistance = abs(ln(candidateAnalysis.rms / current.rms))
-                tempoDistance + 0.12 * loudnessDistance
+                val loudnessDistance = abs(ln(next.rms / current.rms))
+                tempoDistance + 0.10 * loudnessDistance
             } ?: break
             orderedIndices.add(chosen)
             remaining.remove(chosen)
         }
         val orderedTracks = orderedIndices.map { tracks[it] }
         val orderedAnalyses = orderedIndices.map { analyses[it] }
+
         var outgoingGrid = orderedAnalyses.first().grid
-        var outgoingRms = orderedAnalyses.first().rms
+        var targetRms = orderedAnalyses.first().rms
         var outgoingGain = 1f
 
         load(outgoing, orderedTracks.first(), "track 1")
-        outgoing.volume = outgoingGain
+        outgoing.volume = 1f
         outgoingEffects?.setBass(baseBass)
         outgoing.play()
 
         var nextIndex = 1
-        onStatus("AUTO DJ • smart playlist arranged • continuous mode ready")
+        onStatus("AUTO DJ • BPM analysis ready • beat-synced mode")
         while (true) {
             val index = nextIndex
             load(incoming, orderedTracks[index], "track ${index + 1}")
             val next = orderedAnalyses[index]
-            val incomingGain = (outgoingRms / next.rms).coerceIn(0.65, 1.35).toFloat()
+            val matchedBpm = next.grid.bpm.coerceIn(outgoingGrid.bpm * 0.92, outgoingGrid.bpm * 1.08)
+            val tempoRatio = (matchedBpm / next.grid.bpm).toFloat()
+            incoming.playbackParameters = PlaybackParameters(tempoRatio)
+            val incomingGain = (targetRms / next.rms).coerceIn(0.55, 1.0).toFloat()
+
             mixOnce(
                 outgoing, incoming,
-                outgoingGrid.bpm, next.grid.bpm,
-                outgoingGrid.firstBeatSeconds, next.grid.firstBeatSeconds,
+                outgoingGrid, next.grid,
                 outgoingGain, incomingGain,
                 outgoingEffects, incomingEffects, baseBass,
                 onStatus
             )
-            val oldOutgoing = outgoing
-            outgoing = incoming
-            incoming = oldOutgoing
-            val oldEffects = outgoingEffects
-            outgoingEffects = incomingEffects
-            incomingEffects = oldEffects
-            outgoingGrid = next.grid
-            outgoingRms = next.rms
-            outgoingGain = incomingGain
+
+            outgoing = incoming.also { incoming = outgoing }
+            outgoingEffects = incomingEffects.also { incomingEffects = outgoingEffects }
+            outgoingGrid = next.grid.copy(bpm = matchedBpm, beatPeriodSeconds = 60.0 / matchedBpm)
+            targetRms = next.rms * incomingGain
+            outgoingGain = 1f
             nextIndex = (nextIndex + 1) % orderedTracks.size
-            onStatus("AUTO DJ • continuous mix • next track selected by tempo + loudness")
+            onStatus("AUTO DJ • transition complete • next track queued")
         }
     }
 
     suspend fun mixOnce(
         deckA: ExoPlayer,
         deckB: ExoPlayer,
-        bpmA: Double,
-        bpmB: Double,
-        firstBeatASeconds: Double,
-        firstBeatBSeconds: Double,
+        gridA: BeatGrid,
+        gridB: BeatGrid,
         outgoingGain: Float = 1f,
         incomingGain: Float = 1f,
         outgoingEffects: DeckAudioEffects? = null,
@@ -137,39 +139,44 @@ object AutoMixEngine {
         baseBass: Float = 0.5f,
         onStatus: (String) -> Unit
     ) {
-        require(bpmA in 60.0..200.0 && bpmB in 60.0..200.0)
         if (deckA.duration <= 0L || deckB.mediaItemCount == 0) {
-            onStatus("Load and prepare both tracks before Auto DJ")
-            return
+            error("Both DJ decks must be prepared before mixing")
         }
 
-        val tempoRatio = (bpmA / bpmB).coerceIn(0.92, 1.08)
-        deckB.playbackParameters = PlaybackParameters(tempoRatio.toFloat())
+        val bpmA = gridA.bpm
+        val bpmB = gridB.bpm
+        val matchedBpm = bpmB.coerceIn(bpmA * 0.92, bpmA * 1.08)
+        deckB.playbackParameters = PlaybackParameters((matchedBpm / bpmB).toFloat())
+
+        val beatMs = (60_000.0 / bpmA).toLong().coerceAtLeast(250L)
+        val fadeBeats = 16L // Four complete bars.
+        val fadeMs = beatMs * fadeBeats
+        val barMs = beatMs * 4L
+        val firstBeatMs = (gridA.firstBeatSeconds * 1000.0).toLong().coerceAtLeast(0L)
+        val latestStart = (deckA.duration - fadeMs).coerceAtLeast(0L)
+        val phraseStart = if (latestStart <= firstBeatMs) {
+            firstBeatMs.coerceAtMost(deckA.duration)
+        } else {
+            firstBeatMs + ((latestStart - firstBeatMs) / barMs) * barMs
+        }
+
         deckA.volume = outgoingGain.coerceIn(0f, 1f)
         deckB.volume = 0f
         outgoingEffects?.setBass(baseBass)
-        incomingEffects?.setBass(baseBass)
+        incomingEffects?.setBass(0f)
         if (!deckA.isPlaying) deckA.play()
 
-        val beatMs = (60_000.0 / bpmA).toLong().coerceAtLeast(200L)
-        val phraseMs = beatMs * 4L
-        val fadeMs = 8_000L
-        val firstBeatMs = (firstBeatASeconds * 1000.0).toLong().coerceAtLeast(0L)
-        val latestStart = (deckA.duration - fadeMs).coerceAtLeast(0L)
-        val barsAvailable = ((latestStart - firstBeatMs).coerceAtLeast(0L) / phraseMs)
-        val phraseStart = firstBeatMs + barsAvailable * phraseMs
+        onStatus("AUTO DJ • waiting for outgoing 4-bar boundary")
+        while (deckA.isPlaying && deckA.currentPosition + 25L < phraseStart) delay(20L)
 
-        onStatus("AUTO DJ • BPM matched • waiting for 4-beat phrase")
-        while (deckA.isPlaying && deckA.currentPosition < phraseStart) delay(80)
-        if (deckA.duration <= 0L) return
-
-        val incomingStart = (firstBeatBSeconds * 1000.0).toLong().coerceAtLeast(0L)
+        // Start the incoming deck on its detected beat at the outgoing phrase boundary.
+        val incomingStart = (gridB.firstBeatSeconds * 1000.0).toLong().coerceAtLeast(0L)
         deckB.seekTo(incomingStart)
         deckB.volume = 0f
         deckB.play()
-        onStatus("AUTO DJ • phrase-aligned transition • loudness + bass handoff")
+        onStatus("AUTO DJ • beat aligned • 4-bar equal-power crossfade")
 
-        val steps = 80
+        val steps = 160
         repeat(steps + 1) { step ->
             val progress = step.toFloat() / steps
             val outCurve = cos(progress * PI / 2.0).toFloat().coerceIn(0f, 1f)
@@ -178,12 +185,13 @@ object AutoMixEngine {
             deckB.volume = (incomingGain * inCurve).coerceIn(0f, 1f)
             outgoingEffects?.setBass((baseBass * (1f - progress)).coerceIn(0f, 1f))
             incomingEffects?.setBass((baseBass + (1f - baseBass) * progress).coerceIn(0f, 1f))
-            delay(fadeMs / steps)
+            delay((fadeMs / steps).coerceAtLeast(20L))
         }
+
         deckA.pause()
         deckA.volume = 0f
         deckB.volume = incomingGain.coerceIn(0f, 1f)
         incomingEffects?.setBass(1f)
-        onStatus("AUTO DJ • transition complete • next deck playing")
+        onStatus("AUTO DJ • 4-bar mix complete • next deck live")
     }
 }
