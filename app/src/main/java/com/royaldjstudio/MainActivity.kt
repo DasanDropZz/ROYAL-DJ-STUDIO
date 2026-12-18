@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,9 +65,20 @@ class MainActivity : ComponentActivity() {
             var autoDj by remember { mutableStateOf(false) }
             var playingA by remember { mutableStateOf(false) }
             var playingB by remember { mutableStateOf(false) }
+            var waveformA by remember { mutableStateOf(emptyList<Float>()) }
+            var waveformB by remember { mutableStateOf(emptyList<Float>()) }
+            var progressA by remember { mutableFloatStateOf(0f) }
+            var progressB by remember { mutableFloatStateOf(0f) }
             var queueUris by remember { mutableStateOf(listOf<Uri>()) }
             var queueMessage by remember { mutableStateOf("No tracks in queue") }
             val scope = rememberCoroutineScope()
+            LaunchedEffect(playingA, playingB) {
+                while (playingA || playingB) {
+                    deckA?.let { if (it.duration > 0) progressA = (it.currentPosition.toFloat() / it.duration).coerceIn(0f, 1f) }
+                    deckB?.let { if (it.duration > 0) progressB = (it.currentPosition.toFloat() / it.duration).coerceIn(0f, 1f) }
+                    kotlinx.coroutines.delay(120)
+                }
+            }
             var autoMixJob by remember { mutableStateOf<Job?>(null) }
 
             val pickerA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -141,19 +154,21 @@ class MainActivity : ComponentActivity() {
                     try {
                         val resultA = if (a != null) withContext(Dispatchers.IO) {
                             val pcm = AudioPcmDecoder.decode(this@MainActivity, a)
-                            BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate)
+                            BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate) to makeWaveform(pcm.samples)
                         } else null
                         val resultB = if (b != null) withContext(Dispatchers.IO) {
                             val pcm = AudioPcmDecoder.decode(this@MainActivity, b)
-                            BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate)
+                            BeatAnalyzer.analyze(pcm.samples, pcm.sampleRate) to makeWaveform(pcm.samples)
                         } else null
-                        bpmA = resultA?.bpm
-                        bpmB = resultB?.bpm
+                        bpmA = resultA?.first?.bpm
+                        bpmB = resultB?.first?.bpm
+                        waveformA = resultA?.second ?: emptyList()
+                        waveformB = resultB?.second ?: emptyList()
                         analysisMessage = buildString {
                             append("Analysis complete • ")
-                            append(if (a != null) resultA?.let { "A %.1f BPM".format(it.bpm) } ?: "A beat not detected" else "A not loaded")
+                            append(if (a != null) resultA?.first?.let { "A %.1f BPM".format(it.bpm) } ?: "A beat not detected" else "A not loaded")
                             append(" • ")
-                            append(if (b != null) resultB?.let { "B %.1f BPM".format(it.bpm) } ?: "B beat not detected" else "B not loaded")
+                            append(if (b != null) resultB?.first?.let { "B %.1f BPM".format(it.bpm) } ?: "B beat not detected" else "B not loaded")
                         }
                     } catch (error: Exception) {
                         analysisMessage = "Audio analysis failed: ${error.localizedMessage ?: "unsupported audio"}"
@@ -167,6 +182,10 @@ class MainActivity : ComponentActivity() {
                 RaveScreen(
                     trackA = trackA,
                     trackB = trackB,
+                    waveformA = waveformA,
+                    waveformB = waveformB,
+                    progressA = progressA,
+                    progressB = progressB,
                     bpmA = bpmA,
                     bpmB = bpmB,
                     analysisMessage = analysisMessage,
@@ -246,6 +265,10 @@ class MainActivity : ComponentActivity() {
 private fun RaveScreen(
     trackA: String,
     trackB: String,
+    waveformA: List<Float>,
+    waveformB: List<Float>,
+    progressA: Float,
+    progressB: Float,
     queueCount: Int,
     queueMessage: String,
     onAddTracks: () -> Unit,
@@ -294,8 +317,8 @@ private fun RaveScreen(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DeckCard("DECK A", trackA, bpmA, playingA, Cyan, onLoadA, onPlayA, Modifier.weight(1f))
-                DeckCard("DECK B", trackB, bpmB, playingB, Purple, onLoadB, onPlayB, Modifier.weight(1f))
+                DeckCard("DECK A", trackA, bpmA, playingA, waveformA, progressA, Cyan, onLoadA, onPlayA, Modifier.weight(1f))
+                DeckCard("DECK B", trackB, bpmB, playingB, waveformB, progressB, Purple, onLoadB, onPlayB, Modifier.weight(1f))
             }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
@@ -351,6 +374,8 @@ private fun DeckCard(
     track: String,
     bpm: Double?,
     playing: Boolean,
+    waveform: List<Float>,
+    progress: Float,
     accent: Color,
     onLoad: () -> Unit,
     onPlay: () -> Unit,
@@ -370,6 +395,24 @@ private fun DeckCard(
                 Text("R", color = accent, fontSize = 32.sp, fontWeight = FontWeight.Black)
             }
         }
+        Canvas(Modifier.fillMaxWidth().height(38.dp)) {
+            if (waveform.isNotEmpty()) {
+                val step = size.width / waveform.size
+                waveform.forEachIndexed { index, amp ->
+                    val h = (amp.coerceIn(0.04f, 1f) * size.height * 0.9f).coerceAtLeast(2f)
+                    val x = index * step + step / 2f
+                    drawLine(accent.copy(alpha = if (index.toFloat() / waveform.size <= progress) 1f else 0.42f), androidx.compose.ui.geometry.Offset(x, (size.height-h)/2f), androidx.compose.ui.geometry.Offset(x, (size.height+h)/2f), strokeWidth = (step*0.58f).coerceAtLeast(1f), cap = StrokeCap.Round)
+                }
+                val px = size.width * progress
+                drawLine(Color.White, androidx.compose.ui.geometry.Offset(px, 0f), androidx.compose.ui.geometry.Offset(px, size.height), strokeWidth = 1.5f)
+            } else {
+                repeat(36) { index ->
+                    val h = (0.15f + ((index * 37) % 83) / 100f) * size.height
+                    val x = index * size.width / 36f
+                    drawLine(accent.copy(alpha = 0.25f), androidx.compose.ui.geometry.Offset(x, (size.height-h)/2f), androidx.compose.ui.geometry.Offset(x, (size.height+h)/2f), strokeWidth = 2f, cap = StrokeCap.Round)
+                }
+            }
+        }
         Text(track, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
         Text(bpm?.let { "%.1f BPM".format(it) } ?: "BPM --", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Button(onClick = onLoad, modifier = Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = .18f), contentColor = accent)) {
@@ -378,5 +421,17 @@ private fun DeckCard(
         Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(4.dp), colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Night)) {
             Text(if (playing) "Ⅱ PAUSE" else "▶ PLAY", fontSize = 10.sp, fontWeight = FontWeight.Black)
         }
+    }
+}
+
+
+private fun makeWaveform(samples: FloatArray, bars: Int = 56): List<Float> {
+    if (samples.isEmpty()) return emptyList()
+    return List(bars) { index ->
+        val start = index * samples.size / bars
+        val end = ((index + 1) * samples.size / bars).coerceAtLeast(start + 1).coerceAtMost(samples.size)
+        var peak = 0f
+        for (i in start until end) peak = maxOf(peak, kotlin.math.abs(samples[i]))
+        peak.coerceIn(0f, 1f)
     }
 }
