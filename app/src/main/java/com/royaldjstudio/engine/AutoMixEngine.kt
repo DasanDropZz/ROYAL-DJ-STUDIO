@@ -14,6 +14,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.abs
+import kotlin.math.ln
 
 /**
  * Phrase-aware two-deck DJ mixer with conservative tempo matching,
@@ -74,9 +76,12 @@ object AutoMixEngine {
         outgoingEffects?.setBass(baseBass)
         outgoing.play()
 
-        for (index in 1 until tracks.size) {
-            load(incoming, tracks[index], "track ${index + 1}")
-            val next = analyses[index]
+        var nextIndex = 1
+        onStatus("AUTO DJ • smart playlist arranged • continuous mode ready")
+        while (true) {
+            val index = nextIndex
+            load(incoming, orderedTracks[index], "track ${index + 1}")
+            val next = orderedAnalyses[index]
             val incomingGain = (targetRms / next.rms).coerceIn(0.65, 1.35).toFloat()
             mixOnce(
                 outgoing, incoming,
@@ -94,8 +99,9 @@ object AutoMixEngine {
             incomingEffects = oldEffects
             outgoingGrid = next.grid
             outgoingGain = incomingGain
+            nextIndex = (nextIndex + 1) % orderedTracks.size
+            onStatus("AUTO DJ • continuous mix • next track selected by tempo + loudness")
         }
-        onStatus("AUTO DJ • queue complete • final track playing")
     }
 
     suspend fun mixOnce(
