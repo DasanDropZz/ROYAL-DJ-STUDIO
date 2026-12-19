@@ -89,6 +89,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         hero.AddComponent<PowerUnlockProgression>();
         hero.AddComponent<HeroCombatController>();
         hero.AddComponent<HeroHealth>();
+        hero.AddComponent<HeroDodgeAbility>();
         hero.AddComponent<HeroJumpAbility>();
         hero.AddComponent<HeroSpeedAbility>();
         hero.AddComponent<HeroTeleportAbility>();
