@@ -7,6 +7,7 @@ public class HeroHealth : MonoBehaviour
     [SerializeField] private float maxHealth = 150f;
     [SerializeField] private UnityEvent onDefeated = new UnityEvent();
     public float CurrentHealth { get; private set; }
+    public float MaxHealth => maxHealth;
     public bool IsInvulnerable { get; private set; }
     private Coroutine invulnerabilityRoutine;
 
