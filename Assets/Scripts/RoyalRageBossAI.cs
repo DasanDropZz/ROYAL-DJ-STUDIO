@@ -21,6 +21,7 @@ namespace RoyalRage
         private CharacterController motor;
         private EnemyHealth health;
         private EnemyAnimationDriver animationDriver;
+        private ProceduralEnemyVisual proceduralVisual;
         private float nextAttack;
         private float attackWindup;
         private bool windingUp;
@@ -34,6 +35,7 @@ namespace RoyalRage
             motor = GetComponent<CharacterController>();
             health = GetComponent<EnemyHealth>();
             animationDriver = GetComponent<EnemyAnimationDriver>();
+            proceduralVisual = GetComponent<ProceduralEnemyVisual>();
             renderers = GetComponentsInChildren<Renderer>();
             originalColors = new Color[renderers.Length];
             for (int i = 0; i < renderers.Length; i++)
@@ -70,6 +72,7 @@ namespace RoyalRage
                 nextAttack = Time.time + (enraged ? attackCooldown * .72f : attackCooldown);
                 windingUp = true;
                 if (animationDriver) animationDriver.PlayBossSlam();
+                if (proceduralVisual) proceduralVisual.PlayBossSlam();
                 attackWindup = enraged ? telegraphTime * .7f : telegraphTime;
                 SetWarning(true);
             }
