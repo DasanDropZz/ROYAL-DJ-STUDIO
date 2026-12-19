@@ -12,6 +12,7 @@ public class HeroDodgeAbility : MonoBehaviour
     private CharacterController controller;
     private HeroHealth health;
     private ThirdPersonHeroController movement;
+    private HeroAnimationDriver animationDriver;
     private float nextDodgeTime;
     private bool isDodging;
 
@@ -23,6 +24,7 @@ public class HeroDodgeAbility : MonoBehaviour
         controller = GetComponent<CharacterController>();
         health = GetComponent<HeroHealth>();
         movement = GetComponent<ThirdPersonHeroController>();
+        animationDriver = GetComponent<HeroAnimationDriver>();
     }
 
     public bool TryDodge()
@@ -40,6 +42,7 @@ public class HeroDodgeAbility : MonoBehaviour
     private IEnumerator DodgeRoutine(Vector3 direction)
     {
         isDodging = true;
+        if (animationDriver) animationDriver.PlayDodge();
         health?.SetInvulnerable(invulnerabilityDuration);
         float elapsed = 0f;
         while (elapsed < dodgeDuration)
