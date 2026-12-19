@@ -103,7 +103,13 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         HeroCombatController combat=hero.GetComponent<HeroCombatController>();
         combat.attackPoint=attack.transform;
         combat.enemyLayers=~(1<<hero.layer);
-        powers.Configure(cast.transform,~(1<<hero.layer));
+        GameObject projectilePrefab=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        projectilePrefab.name="EnergyProjectile_Template";
+        projectilePrefab.transform.SetParent(root);
+        projectilePrefab.transform.localScale=Vector3.one*.35f;
+        projectilePrefab.AddComponent<EnergyProjectile>();
+        projectilePrefab.SetActive(false);
+        powers.Configure(cast.transform,~(1<<hero.layer),projectilePrefab);
         movement.cameraTransform=Camera.main?Camera.main.transform:null;
     }
 
