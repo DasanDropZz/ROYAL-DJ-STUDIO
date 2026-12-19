@@ -141,9 +141,20 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
             Destroy(enemy.GetComponent<CapsuleCollider>());
             CharacterController cc=enemy.AddComponent<CharacterController>();
             cc.height=2f; cc.radius=.42f; cc.center=new Vector3(0,1f,0);
-            enemy.AddComponent<EnemyHealth>();
-            EnemyChaseAI ai=enemy.AddComponent<EnemyChaseAI>();
-            ai.SetTarget(player);
+            EnemyHealth enemyHealth=enemy.AddComponent<EnemyHealth>();
+            if(i==enemies-1)
+            {
+                enemy.name="ROYAL_RAGE_BOSS";
+                enemy.transform.localScale=new Vector3(1.55f,1.8f,1.55f);
+                enemyHealth.maxHealth=350f;
+                RoyalRageBossAI boss=enemy.AddComponent<RoyalRageBossAI>();
+                boss.SetTarget(player);
+            }
+            else
+            {
+                EnemyChaseAI ai=enemy.AddComponent<EnemyChaseAI>();
+                ai.SetTarget(player);
+            }
         }
     }
 
