@@ -74,6 +74,58 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         }
         // Simple street markings.
         for(int i=0;i<22;i++) Cube("Road_Dash",new Vector3(0,.015f,-65+i*6),new Vector3(.18f,.025f,2.5f),cream,root);
+        // Chennai-inspired street furniture: lamps, shade trees and a neighbourhood sign.
+        Material poleMat=MakeMaterial(new Color(.16f,.18f,.20f));
+        Material leafMat=MakeMaterial(new Color(.10f,.28f,.16f));
+        Material signMat=MakeMaterial(new Color(.10f,.24f,.20f));
+        for(int i=0;i<7;i++)
+        {
+            float z=-48f+i*16f;
+            for(int side=-1;side<=1;side+=2)
+            {
+                float x=side*10.2f;
+                GameObject pole=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                pole.name="Street_Lamp_Post";
+                pole.transform.SetParent(root);
+                pole.transform.position=new Vector3(x,3.1f,z);
+                pole.transform.localScale=new Vector3(.10f,3.1f,.10f);
+                pole.GetComponent<Renderer>().material=poleMat;
+                Cube("Lamp_Arm",new Vector3(x-side*.55f,6.0f,z),new Vector3(1.1f,.10f,.10f),poleMat,root);
+                GameObject lamp=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                lamp.name="Street_Lamp";
+                lamp.transform.SetParent(root);
+                lamp.transform.position=new Vector3(x-side*1.05f,5.9f,z);
+                lamp.transform.localScale=Vector3.one*.28f;
+                lamp.GetComponent<Renderer>().material=cream;
+            }
+        }
+        for(int i=0;i<6;i++)
+        {
+            float z=-38f+i*22f;
+            float x=(i%2==0?-11f:11f);
+            GameObject trunk=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            trunk.name="Roadside_Tree_Trunk";
+            trunk.transform.SetParent(root);
+            trunk.transform.position=new Vector3(x,1.4f,z);
+            trunk.transform.localScale=new Vector3(.28f,1.4f,.28f);
+            trunk.GetComponent<Renderer>().material=warm;
+            GameObject crown=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            crown.name="Roadside_Tree_Canopy";
+            crown.transform.SetParent(root);
+            crown.transform.position=new Vector3(x,3.5f,z);
+            crown.transform.localScale=new Vector3(2.8f,2.4f,2.8f);
+            crown.GetComponent<Renderer>().material=leafMat;
+        }
+        GameObject neighbourhoodSign=Cube("ROYAL_NAGAR_Sign",new Vector3(-9f,3.4f,-59f),new Vector3(.25f,2.2f,7f),signMat,root);
+        TextMesh signText=new GameObject("Sign_Text").AddComponent<TextMesh>();
+        signText.transform.SetParent(neighbourhoodSign.transform,false);
+        signText.transform.localPosition=new Vector3(0,0,-.53f);
+        signText.transform.localRotation=Quaternion.Euler(0,90,0);
+        signText.text="ROYAL NAGAR";
+        signText.fontSize=48;
+        signText.characterSize=.12f;
+        signText.anchor=TextAnchor.MiddleCenter;
+        signText.color=Color.white;
     }
 
     private void CreatePlayer(Transform root)
