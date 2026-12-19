@@ -11,7 +11,8 @@ Third-person action game project targeting Android.
 - Enemy chase/attack AI.
 - Story mission progression hooks.
 - Local progress saving with PlayerPrefs.
-- Hero health and local two-player duel round manager.
+- Hero health with timed invulnerability windows and local two-player duel round manager.
+- Dodge dash ability with cooldown and brief damage immunity, exposed as a mobile HUD action.
 - Mission-specific checkpoint triggers that cannot complete the wrong mission.
 - Tracked enemy-defeat objective: the gang-clear mission advances only after all spawned gang enemies and the boss are defeated.
 - Configurable enemy max-health initialization, including the boss health refill.
@@ -55,4 +56,4 @@ This is a greybox made from Unity primitives for testing gameplay flow. It is no
 Switch the Unity project to Android in Build Settings, install Android Build Support (SDK, NDK and OpenJDK), set package ID and orientation, then build an APK.
 
 ## Current status and limitations
-This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, detailed Chennai-inspired 3D environment, hero/enemy models, animations, polished UI prefabs, polished mission presentation, sound, device testing and a Unity Android build. The sample gang-clear objective now counts actual enemy defeats; full mission UI and authored mission content are still needed. The photo feature currently previews a selected texture; it does not generate an identity-matched 3D character. No APK is included yet.
+This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, detailed Chennai-inspired 3D environment, hero/enemy models, animations, polished UI prefabs, polished mission presentation, dodge animation/VFX, sound, device testing and a Unity Android build. The sample gang-clear objective now counts actual enemy defeats; full mission UI and authored mission content are still needed. The photo feature currently previews a selected texture; it does not generate an identity-matched 3D character. No APK is included yet.
