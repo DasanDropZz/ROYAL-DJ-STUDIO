@@ -61,3 +61,11 @@ Switch the Unity project to Android in Build Settings, install Android Build Sup
 
 ## Current status and limitations
 This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, detailed Chennai-inspired 3D environment, hero/enemy models, authored animation clips and Animator Controller, polished UI prefabs, polished mission presentation, dodge animation/VFX, full mission content, sound, device testing and a Unity Android build. The sample gang-clear objective now counts actual enemy defeats; mission completion is surfaced with a timed HUD banner and campaign-clear message. Full authored mission content and polished UI are still needed. Enemy and boss animation bridge scripts are wired, but actual enemy/boss models, clips and Animator Controllers still need to be supplied. Character selection currently changes the prototype hero material; custom photo import uses an optional NativeGallery integration and applies the selected image as a material texture preview, not identity-matched 3D face mapping. The menu uses temporary OnGUI controls rather than final polished Canvas UI. No APK is included yet.
+
+
+## Prototype visual pass (December 2026)
+- Street-gang enemies now use procedural humanoid meshes built from Unity primitives, with distinct gang colours and moving limb poses.
+- The final boss has a larger armored silhouette, shoulder armor and a glowing chest core; its slam wind-up drives a raised-arm pose.
+- Gang attacks drive a short procedural attack pose.
+- Hero power activations now emit runtime particle bursts with distinct colours for punch, fire, lightning, laser, energy blast and Ultimate Rage.
+- These are lightweight prototype visuals. They are not final authored 3D character assets, motion-capture animations, or production VFX. Unity compilation, play testing and Android APK packaging still need to be completed in a Unity environment.
