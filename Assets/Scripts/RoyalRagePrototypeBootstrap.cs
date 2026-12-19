@@ -198,11 +198,15 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
             enemy.name="Street_Gang_Enemy_"+(i+1);
             enemy.transform.SetParent(root);
             enemy.transform.position=new Vector3((i%2==0?-4f:4f),.1f,8f+i*7f);
-            enemy.GetComponent<Renderer>().material=MakeMaterial(new Color(.42f,.12f,.12f));
+            enemy.GetComponent<Renderer>().enabled=false;
             Destroy(enemy.GetComponent<CapsuleCollider>());
             CharacterController cc=enemy.AddComponent<CharacterController>();
             cc.height=2f; cc.radius=.42f; cc.center=new Vector3(0,1f,0);
             EnemyHealth enemyHealth=enemy.AddComponent<EnemyHealth>();
+            ProceduralEnemyVisual enemyVisual=enemy.AddComponent<ProceduralEnemyVisual>();
+            bool isBossVisual = i==enemies-1;
+            Color gangColor = isBossVisual ? new Color(.16f,.055f,.045f) : new Color(.38f,.10f,.12f);
+            enemyVisual.Configure(isBossVisual,gangColor);
             enemy.AddComponent<EnemyAnimationDriver>();
             if(i==enemies-1)
             {
