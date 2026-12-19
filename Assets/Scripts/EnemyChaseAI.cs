@@ -13,6 +13,7 @@ namespace RoyalRage
         [SerializeField] private float attackDamage = 8f;
         private CharacterController motor;
         private EnemyAnimationDriver animationDriver;
+        private ProceduralEnemyVisual proceduralVisual;
         private float nextAttack;
 
         public void SetTarget(Transform value) => target = value;
@@ -21,6 +22,7 @@ namespace RoyalRage
         {
             motor = GetComponent<CharacterController>();
             animationDriver = GetComponent<EnemyAnimationDriver>();
+            proceduralVisual = GetComponent<ProceduralEnemyVisual>();
         }
         private void Update()
         {
@@ -38,6 +40,7 @@ namespace RoyalRage
             {
                 nextAttack = Time.time + attackCooldown;
                 if (animationDriver) animationDriver.PlayAttack();
+                if (proceduralVisual) proceduralVisual.PlayAttack();
                 target.SendMessage("TakeDamage", attackDamage, SendMessageOptions.DontRequireReceiver);
             }
         }
