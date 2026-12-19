@@ -1,18 +1,18 @@
-# ROYAL RAGE — Unity Android Starter
+# ROYAL RAGE — Unity Android Game Starter
 
-This repository has been repurposed from ROYAL DJ STUDIO into **ROYAL RAGE**.
+Third-person action game project targeting Android.
 
-## Current scope
-- Unity 3D Android starter structure.
-- Third-person movement and follow camera.
-- Basic melee combat and enemy health.
-- Power unlock progression for the 10 planned hero powers.
-- Player photo selection hook (preview only).
+## Gameplay systems in this repository
+- Third-person camera-relative movement with mobile joystick input support.
+- Melee attack and enemy health.
+- Ten-step superpower progression.
+- Ability controller, projectile attacks, jump boost, flight toggle, speed boost and teleport.
+- Enemy chase/attack AI.
+- Story mission progression hooks.
+- Local progress saving with PlayerPrefs.
+- Player photo preview hook (not 3D face mapping).
 
-## Planned game
-A Chennai-inspired open-world action game with offline Story Mode, 1v1 combat, free roaming, side missions, and progressive superpower unlocks.
-
-### Power progression
+## Planned powers
 1. Super Punch
 2. Fire Blast
 3. Lightning Strike
@@ -25,13 +25,18 @@ A Chennai-inspired open-world action game with offline Story Mode, 1v1 combat, f
 10. Ultimate Rage
 
 ## Unity setup
-1. Create a Unity 3D project (Unity 2022.3 LTS or newer).
-2. Copy `Assets/Scripts` into the project.
-3. Create a Player object with a CharacterController and attach `ThirdPersonHeroController`.
-4. Add a camera and attach `ThirdPersonCamera`, assigning the player as target.
-5. Add `HeroCombatController` to the player and assign an attack point.
-6. Add `EnemyHealth` to enemy objects.
-7. Add `PowerUnlockProgression` to the player and connect the UI later.
+Use Unity 2022.3 LTS or newer. Copy the Assets folder into a Unity 3D project.
 
-## Important
-This is a starter codebase, **not a finished game or APK**. The photo creator currently selects and previews an image; identity-preserving 3D face mapping, models, animations, Chennai world assets, missions, audio, and final Android build remain to be implemented.
+1. Create a Player with CharacterController, ThirdPersonHeroController, PowerUnlockProgression, HeroCombatController, PowerAbilityController, HeroJumpAbility, HeroSpeedAbility, HeroTeleportAbility, and HeroFlightAbility.
+2. Assign the camera transform to the player controller and configure ThirdPersonCamera.
+3. Create an attack point child transform and assign it to HeroCombatController.
+4. Add EnemyHealth, CharacterController, and EnemyChaseAI to enemy prefabs; assign the player as target.
+5. Add MobileGameControls to a scene object and wire joystick/button UI events to its public methods.
+6. Assign projectile and particle prefabs to the power controller. Configure layers to prevent the player from hitting themselves.
+7. Add StoryMissionManager, author mission entries in the Inspector, and connect mission UI events.
+
+## Android build
+Switch the Unity project to Android in Build Settings, install Android Build Support (SDK, NDK and OpenJDK), set package ID and orientation, then build an APK.
+
+## Current status and limitations
+This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, Chennai-inspired 3D environment, hero/enemy models, animations, UI prefabs, mission content, sound, device testing and a Unity Android build. The photo feature currently previews a selected texture; it does not generate an identity-matched 3D character. No APK is included yet.
