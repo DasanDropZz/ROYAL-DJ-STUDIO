@@ -144,6 +144,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
             CharacterController cc=enemy.AddComponent<CharacterController>();
             cc.height=2f; cc.radius=.42f; cc.center=new Vector3(0,1f,0);
             EnemyHealth enemyHealth=enemy.AddComponent<EnemyHealth>();
+            enemy.AddComponent<EnemyAnimationDriver>();
             if(i==enemies-1)
             {
                 enemy.name="ROYAL_RAGE_BOSS";
