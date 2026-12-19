@@ -25,6 +25,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         CreateCamera();
         CreateEnemies(root.transform);
         CreateLighting();
+        gameObject.AddComponent<PrototypeTouchHud>();
         Debug.Log("ROYAL RAGE greybox prototype generated. Use WASD/arrow keys, J to punch, and K to use power.");
     }
 
