@@ -67,6 +67,20 @@ namespace RoyalRage
                 CompleteCurrentMission();
         }
 
+        public void BeginOrResumeMission()
+        {
+            if (CurrentMissionIndex < 0)
+            {
+                StartNextMission();
+                return;
+            }
+            if (CurrentMission != null)
+            {
+                onMissionStarted?.Invoke(CurrentMissionIndex);
+                TryCompleteDefeatMission();
+            }
+        }
+
         public void StartNextMission()
         {
             if (missions == null) return;
