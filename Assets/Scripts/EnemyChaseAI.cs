@@ -12,11 +12,16 @@ namespace RoyalRage
         [SerializeField] private float attackCooldown = 1.4f;
         [SerializeField] private float attackDamage = 8f;
         private CharacterController motor;
+        private EnemyAnimationDriver animationDriver;
         private float nextAttack;
 
         public void SetTarget(Transform value) => target = value;
 
-        private void Awake() => motor = GetComponent<CharacterController>();
+        private void Awake()
+        {
+            motor = GetComponent<CharacterController>();
+            animationDriver = GetComponent<EnemyAnimationDriver>();
+        }
         private void Update()
         {
             if (!target || Vector3.Distance(transform.position, target.position) > detectRange) return;
@@ -32,6 +37,7 @@ namespace RoyalRage
             else if (Time.time >= nextAttack)
             {
                 nextAttack = Time.time + attackCooldown;
+                if (animationDriver) animationDriver.PlayAttack();
                 target.SendMessage("TakeDamage", attackDamage, SendMessageOptions.DontRequireReceiver);
             }
         }
