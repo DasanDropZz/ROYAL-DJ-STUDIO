@@ -14,10 +14,15 @@ public class HeroCombatController : MonoBehaviour
     private float nextAttack, lastAttackTime;
     private int comboStep;
     private HeroAnimationDriver animationDriver;
+    private ProceduralHumanoidVisual proceduralVisual;
 
     public int ComboStep => comboStep;
 
-    private void Awake() => animationDriver = GetComponent<HeroAnimationDriver>();
+    private void Awake()
+    {
+        animationDriver = GetComponent<HeroAnimationDriver>();
+        proceduralVisual = GetComponent<ProceduralHumanoidVisual>();
+    }
 
     public void Attack()
     {
@@ -26,6 +31,7 @@ public class HeroCombatController : MonoBehaviour
         comboStep = comboStep % 3 + 1;
         lastAttackTime = Time.time;
         if (animationDriver) animationDriver.PlayAttack(comboStep);
+        if (proceduralVisual) proceduralVisual.PlayAttack(comboStep);
         nextAttack = Time.time + attackCooldown;
 
         int hitDamage = comboStep == 1 ? comboStepOneDamage :
