@@ -7,6 +7,7 @@ public class PrototypeTouchHud:MonoBehaviour
     [SerializeField] private HeroCombatController combat;
     [SerializeField] private RoyalRage.PowerAbilityController powers;
     [SerializeField] private RoyalRage.HeroJumpAbility jump;
+    [SerializeField] private HeroDodgeAbility dodge;
     private GUIStyle buttonStyle;
     private RoyalRage.StoryMissionManager missionManager;
     private HeroHealth heroHealth;
@@ -17,6 +18,7 @@ public class PrototypeTouchHud:MonoBehaviour
         if(!combat)combat=FindObjectOfType<HeroCombatController>();
         if(!powers)powers=FindObjectOfType<RoyalRage.PowerAbilityController>();
         if(!jump)jump=FindObjectOfType<RoyalRage.HeroJumpAbility>();
+        if(!dodge)dodge=FindObjectOfType<HeroDodgeAbility>();
         missionManager=FindObjectOfType<RoyalRage.StoryMissionManager>();
         heroHealth=FindObjectOfType<HeroHealth>();
         GameObject boss=GameObject.Find("ROYAL_RAGE_BOSS");
@@ -55,6 +57,7 @@ public class PrototypeTouchHud:MonoBehaviour
         float baseY=Screen.height-pad-s;
         if(GUI.Button(new Rect(actionX,baseY,s,s),"PUNCH",buttonStyle))combat?.Attack();
         if(GUI.Button(new Rect(actionX-s*1.1f,baseY-s*.9f,s,s),"POWER",buttonStyle))powers?.TryUseCurrentPower();
+        if(GUI.Button(new Rect(actionX-s*1.1f,baseY,s,s),"DODGE",buttonStyle))dodge?.TryDodge();
         if(GUI.Button(new Rect(actionX,baseY-s*1.1f,s,s),"JUMP",buttonStyle))jump?.TryJump();
     }
 }
