@@ -9,6 +9,8 @@ public class PrototypeTouchHud:MonoBehaviour
     [SerializeField] private RoyalRage.HeroJumpAbility jump;
     private GUIStyle buttonStyle;
     private RoyalRage.StoryMissionManager missionManager;
+    private HeroHealth heroHealth;
+    private EnemyHealth bossHealth;
     private void Awake()
     {
         if(!hero)hero=FindObjectOfType<ThirdPersonHeroController>();
@@ -16,6 +18,9 @@ public class PrototypeTouchHud:MonoBehaviour
         if(!powers)powers=FindObjectOfType<RoyalRage.PowerAbilityController>();
         if(!jump)jump=FindObjectOfType<RoyalRage.HeroJumpAbility>();
         missionManager=FindObjectOfType<RoyalRage.StoryMissionManager>();
+        heroHealth=FindObjectOfType<HeroHealth>();
+        GameObject boss=GameObject.Find("ROYAL_RAGE_BOSS");
+        if(boss)bossHealth=boss.GetComponent<EnemyHealth>();
     }
     private void OnGUI()
     {
@@ -30,6 +35,9 @@ public class PrototypeTouchHud:MonoBehaviour
         {
             GUI.Label(new Rect(16,12,Screen.width-32,54),missionManager.CurrentMission.title+" — "+missionManager.CurrentMission.objective,buttonStyle);
         }
+        if(heroHealth)GUI.Label(new Rect(16,64,Screen.width*.42f,32),"HERO HP: "+Mathf.CeilToInt(heroHealth.CurrentHealth),buttonStyle);
+        if(bossHealth)GUI.Label(new Rect(Screen.width*.52f,64,Screen.width*.45f,32),"BOSS HP: "+Mathf.CeilToInt(bossHealth.CurrentHealth),buttonStyle);
+        if(combat)GUI.Label(new Rect(16,98,Screen.width*.4f,30),"COMBO x"+combat.ComboStep,buttonStyle);
         float s=Mathf.Clamp(Screen.width*.105f,64f,108f);
         float pad=18f;
         Vector2 move=Vector2.zero;
