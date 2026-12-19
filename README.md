@@ -9,7 +9,7 @@ Third-person action game project targeting Android.
 - Ten-step superpower progression.
 - Ability controller, projectile attacks, jump boost, flight toggle, speed boost and teleport.
 - Enemy chase/attack AI.
-- Story mission progression hooks.
+- Story mission progression with saved active-mission resume and configured power unlock rewards.
 - Local progress saving with PlayerPrefs.
 - Hero health with timed invulnerability windows and local two-player duel round manager.
 - Dodge dash ability with cooldown and brief damage immunity, exposed as a mobile HUD action.
@@ -17,7 +17,7 @@ Third-person action game project targeting Android.
 - Tracked enemy-defeat objective: the gang-clear mission advances only after all spawned gang enemies and the boss are defeated.
 - Configurable enemy max-health initialization, including the boss health refill.
 - Procedural Chennai-inspired greybox scene generator with street blocks, storefronts, player, enemy group and three sample mission markers.
-- Temporary on-screen mobile touch HUD (direction buttons, punch, jump and power), with hero/boss health and combo readouts.
+- Temporary on-screen mobile touch HUD (direction buttons, punch, jump, power and dodge), with hero/boss health bars, boss-defeated state, gang defeat counter and combo readout.
 - Prototype street encounter now spawns a high-health boss as the final gang enemy.
 - Player photo preview hook (not 3D face mapping).
 
@@ -56,4 +56,4 @@ This is a greybox made from Unity primitives for testing gameplay flow. It is no
 Switch the Unity project to Android in Build Settings, install Android Build Support (SDK, NDK and OpenJDK), set package ID and orientation, then build an APK.
 
 ## Current status and limitations
-This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, detailed Chennai-inspired 3D environment, hero/enemy models, animations, polished UI prefabs, polished mission presentation, dodge animation/VFX, sound, device testing and a Unity Android build. The sample gang-clear objective now counts actual enemy defeats; full mission UI and authored mission content are still needed. The photo feature currently previews a selected texture; it does not generate an identity-matched 3D character. No APK is included yet.
+This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, detailed Chennai-inspired 3D environment, hero/enemy models, animations, polished UI prefabs, polished mission presentation, dodge animation/VFX, full mission content, sound, device testing and a Unity Android build. The sample gang-clear objective now counts actual enemy defeats; full mission UI and authored mission content are still needed. The photo feature currently previews a selected texture; it does not generate an identity-matched 3D character. No APK is included yet.
