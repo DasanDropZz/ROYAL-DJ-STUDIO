@@ -116,8 +116,9 @@ namespace RoyalRage
 
         private void SaveMissionProgress(int savedMissionCount)
         {
-            int level = progression != null ? progression.CurrentLevel : RoyalRageSaveSystem.LoadLevel();
-            RoyalRageSaveSystem.SaveProgress(level, savedMissionCount);
+            // PowerUnlockProgression loads PlayerPrefs in Start; use the saved level
+            // here so an early mission callback cannot overwrite it before Start runs.
+            RoyalRageSaveSystem.SaveProgress(RoyalRageSaveSystem.LoadLevel(), savedMissionCount);
         }
     }
 }
