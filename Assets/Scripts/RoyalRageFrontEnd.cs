@@ -68,7 +68,8 @@ public class RoyalRageFrontEnd : MonoBehaviour
             }
             GUI.backgroundColor = Color.white;
             Rect photoRect = new Rect(x + 22, y + 202, 112, 112);
-            GUI.Box(photoRect, customPhoto ? (Texture)customPhoto : GUIContent.none);
+            GUI.Box(photoRect, GUIContent.none);
+            if (customPhoto) GUI.DrawTexture(photoRect, customPhoto, ScaleMode.ScaleToFit);
             GUI.Label(new Rect(x + 144, y + 204, w - 166, 46), photoStatus, body);
             if (GUI.Button(new Rect(x + 144, y + 254, w - 166, 48), "UPLOAD YOUR PHOTO"))
                 PickPhoto();
