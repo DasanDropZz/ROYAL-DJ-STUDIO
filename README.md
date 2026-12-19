@@ -4,7 +4,8 @@ Third-person action game project targeting Android.
 
 ## Gameplay systems in this repository
 - Third-person camera-relative movement with mobile joystick input support.
-- Melee attack and enemy health.
+- Three-hit melee combo (light, heavy and finisher) with combo timeout.
+- Enemy health plus a two-phase boss with telegraphed area-slam attack.
 - Ten-step superpower progression.
 - Ability controller, projectile attacks, jump boost, flight toggle, speed boost and teleport.
 - Enemy chase/attack AI.
@@ -13,7 +14,8 @@ Third-person action game project targeting Android.
 - Hero health and local two-player duel round manager.
 - Mission objective trigger component.
 - Procedural Chennai-inspired greybox scene generator with street blocks, storefronts, player, enemy group and three sample mission markers.
-- Temporary on-screen mobile touch HUD (direction buttons, punch, jump and power).
+- Temporary on-screen mobile touch HUD (direction buttons, punch, jump and power), with hero/boss health and combo readouts.
+- Prototype street encounter now spawns a high-health boss as the final gang enemy.
 - Player photo preview hook (not 3D face mapping).
 
 ## Planned powers
@@ -43,7 +45,7 @@ Use Unity 2022.3 LTS or newer. Copy the Assets folder into a Unity 3D project.
 1. Open a Unity 3D project and copy this repository's `Assets/Scripts` folder into it.
 2. Create an empty scene object named `PrototypeBootstrap` and attach `RoyalRagePrototypeBootstrap`.
 3. Press Play. The script creates a simple Chennai-inspired test street, player capsule, enemy capsules, three mission checkpoints and a temporary touch HUD.
-4. On desktop use WASD/arrow keys, J to punch and K is not required; the on-screen POWER button activates the current unlocked ability. On Android, use the on-screen directional and action buttons.
+4. On desktop use WASD/arrow keys and J to punch; the on-screen POWER button activates the current unlocked ability. On Android, use the on-screen directional and action buttons. Chain punches within the combo window for a stronger third-hit finisher. The final street enemy is a boss: watch its warning flash and move out of slam range.
 
 This is a greybox made from Unity primitives for testing gameplay flow. It is not final art or a detailed Chennai city model.
 
@@ -51,4 +53,4 @@ This is a greybox made from Unity primitives for testing gameplay flow. It is no
 Switch the Unity project to Android in Build Settings, install Android Build Support (SDK, NDK and OpenJDK), set package ID and orientation, then build an APK.
 
 ## Current status and limitations
-This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, Chennai-inspired 3D environment, hero/enemy models, animations, UI prefabs, mission content, sound, device testing and a Unity Android build. The photo feature currently previews a selected texture; it does not generate an identity-matched 3D character. No APK is included yet.
+This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, detailed Chennai-inspired 3D environment, hero/enemy models, animations, polished UI prefabs, mission objective logic, sound, device testing and a Unity Android build. The photo feature currently previews a selected texture; it does not generate an identity-matched 3D character. No APK is included yet.
