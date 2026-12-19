@@ -47,7 +47,7 @@ public class PrototypeTouchHud : MonoBehaviour
     {
         if (!missionManager || missionManager.CompletionSerial == lastCompletionSerial) return;
         lastCompletionSerial = missionManager.CompletionSerial;
-        completionBannerText = "MISSION COMPLETE!\\n" + missionManager.LastCompletedMissionTitle + "\\nPOWER UPGRADED";
+        completionBannerText = "MISSION COMPLETE!\n" + missionManager.LastCompletedMissionTitle + "\nPOWER UPGRADED";
         completionBannerUntil = Time.unscaledTime + 3.2f;
     }
 
