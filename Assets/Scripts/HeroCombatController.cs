@@ -13,8 +13,11 @@ public class HeroCombatController : MonoBehaviour
     [SerializeField] private int comboFinisherDamage = 48;
     private float nextAttack, lastAttackTime;
     private int comboStep;
+    private HeroAnimationDriver animationDriver;
 
     public int ComboStep => comboStep;
+
+    private void Awake() => animationDriver = GetComponent<HeroAnimationDriver>();
 
     public void Attack()
     {
@@ -22,6 +25,7 @@ public class HeroCombatController : MonoBehaviour
         if (Time.time - lastAttackTime > comboWindow) comboStep = 0;
         comboStep = comboStep % 3 + 1;
         lastAttackTime = Time.time;
+        if (animationDriver) animationDriver.PlayAttack(comboStep);
         nextAttack = Time.time + attackCooldown;
 
         int hitDamage = comboStep == 1 ? comboStepOneDamage :
