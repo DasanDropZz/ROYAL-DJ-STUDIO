@@ -17,6 +17,12 @@ namespace RoyalRage
         [SerializeField] private UnityEvent<int> onMissionStarted;
         [SerializeField] private UnityEvent<int> onMissionCompleted;
         public int CurrentMissionIndex { get; private set; } = -1;
+
+        public void Configure(Mission[] missionList, PowerUnlockProgression powerProgression)
+        {
+            missions = missionList;
+            progression = powerProgression;
+        }
         public Mission CurrentMission => CurrentMissionIndex >= 0 && CurrentMissionIndex < missions.Length ? missions[CurrentMissionIndex] : null;
 
         public void StartNextMission()
@@ -32,6 +38,7 @@ namespace RoyalRage
             if (CurrentMission == null) return;
             progression?.CompleteMainMission();
             onMissionCompleted?.Invoke(CurrentMissionIndex);
+            StartNextMission();
         }
     }
 }
