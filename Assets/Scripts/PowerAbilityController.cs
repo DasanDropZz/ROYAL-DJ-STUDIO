@@ -17,6 +17,13 @@ namespace RoyalRage
 
         private void Awake() => progression = GetComponent<PowerUnlockProgression>();
 
+        public void Configure(Transform origin, LayerMask mask, GameObject projectilePrefab = null)
+        {
+            castPoint = origin;
+            targetMask = mask;
+            energyProjectilePrefab = projectilePrefab;
+        }
+
         public bool TryUseCurrentPower()
         {
             if (Time.time < nextUseTime) return false;
