@@ -83,10 +83,10 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         hero.transform.SetParent(root);
         hero.transform.position=new Vector3(0,1.2f,-18);
         hero.tag="Player";
-        Material heroMaterial=MakeMaterial(RoyalRageFrontEnd.GetSelectedHeroColor());
+        hero.GetComponent<Renderer>().enabled=false;
         Texture2D customHeroPhoto=RoyalRageFrontEnd.LoadCustomHeroPhoto();
-        if(customHeroPhoto) heroMaterial.mainTexture=customHeroPhoto;
-        hero.GetComponent<Renderer>().material=heroMaterial;
+        ProceduralHumanoidVisual heroVisual=hero.AddComponent<ProceduralHumanoidVisual>();
+        heroVisual.Configure(RoyalRageFrontEnd.GetSelectedHeroColor(),customHeroPhoto);
         Destroy(hero.GetComponent<CapsuleCollider>());
         CharacterController motor=hero.AddComponent<CharacterController>();
         motor.height=2f; motor.radius=.42f; motor.center=new Vector3(0,1f,0);
