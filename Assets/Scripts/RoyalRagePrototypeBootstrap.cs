@@ -190,7 +190,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         foreach (EnemyHealth enemy in trackedEnemies)
             manager.TrackEnemy(enemy);
 
-        manager.StartNextMission();
+        manager.BeginOrResumeMission();
     }
 
     private void CreateLighting()
