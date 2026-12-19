@@ -12,6 +12,8 @@ Third-person action game project targeting Android.
 - Local progress saving with PlayerPrefs.
 - Hero health and local two-player duel round manager.
 - Mission objective trigger component.
+- Procedural Chennai-inspired greybox scene generator with street blocks, storefronts, player, enemy group and three sample mission markers.
+- Temporary on-screen mobile touch HUD (direction buttons, punch, jump and power).
 - Player photo preview hook (not 3D face mapping).
 
 ## Planned powers
@@ -36,6 +38,14 @@ Use Unity 2022.3 LTS or newer. Copy the Assets folder into a Unity 3D project.
 5. Add MobileGameControls to a scene object and wire joystick/button UI events to its public methods.
 6. Assign projectile and particle prefabs to the power controller. Configure layers to prevent the player from hitting themselves.
 7. Add StoryMissionManager, author mission entries in the Inspector, and connect mission UI events.
+
+## Run the greybox prototype
+1. Open a Unity 3D project and copy this repository's `Assets/Scripts` folder into it.
+2. Create an empty scene object named `PrototypeBootstrap` and attach `RoyalRagePrototypeBootstrap`.
+3. Press Play. The script creates a simple Chennai-inspired test street, player capsule, enemy capsules, three mission checkpoints and a temporary touch HUD.
+4. On desktop use WASD/arrow keys, J to punch and K is not required; the on-screen POWER button activates the current unlocked ability. On Android, use the on-screen directional and action buttons.
+
+This is a greybox made from Unity primitives for testing gameplay flow. It is not final art or a detailed Chennai city model.
 
 ## Android build
 Switch the Unity project to Android in Build Settings, install Android Build Support (SDK, NDK and OpenJDK), set package ID and orientation, then build an APK.
