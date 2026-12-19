@@ -146,7 +146,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
             {
                 enemy.name="ROYAL_RAGE_BOSS";
                 enemy.transform.localScale=new Vector3(1.55f,1.8f,1.55f);
-                enemyHealth.maxHealth=350f;
+                enemyHealth.SetMaxHealth(350f);
                 RoyalRageBossAI boss=enemy.AddComponent<RoyalRageBossAI>();
                 boss.SetTarget(player);
             }
