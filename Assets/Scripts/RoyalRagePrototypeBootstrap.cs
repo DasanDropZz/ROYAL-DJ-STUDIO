@@ -133,7 +133,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         GameObject hero=GameObject.CreatePrimitive(PrimitiveType.Capsule);
         hero.name="ROYAL_RAGE_Player";
         hero.transform.SetParent(root);
-        hero.transform.position=new Vector3(0,1.2f,-18);
+        hero.transform.position=new Vector3(0,.1f,-18);
         hero.tag="Player";
         hero.GetComponent<Renderer>().enabled=false;
         Texture2D customHeroPhoto=RoyalRageFrontEnd.LoadCustomHeroPhoto();
@@ -197,7 +197,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
             GameObject enemy=GameObject.CreatePrimitive(PrimitiveType.Capsule);
             enemy.name="Street_Gang_Enemy_"+(i+1);
             enemy.transform.SetParent(root);
-            enemy.transform.position=new Vector3((i%2==0?-4f:4f),1f,8f+i*7f);
+            enemy.transform.position=new Vector3((i%2==0?-4f:4f),.1f,8f+i*7f);
             enemy.GetComponent<Renderer>().material=MakeMaterial(new Color(.42f,.12f,.12f));
             Destroy(enemy.GetComponent<CapsuleCollider>());
             CharacterController cc=enemy.AddComponent<CharacterController>();
