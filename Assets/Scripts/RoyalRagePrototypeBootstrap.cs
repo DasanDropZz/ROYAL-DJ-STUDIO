@@ -155,6 +155,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         hero.AddComponent<HeroTeleportAbility>();
         hero.AddComponent<HeroFlightAbility>();
         PowerAbilityController powers=hero.AddComponent<PowerAbilityController>();
+        PowerAbilityVisuals powerVisuals=hero.AddComponent<PowerAbilityVisuals>();
         GameObject cast=new GameObject("PowerCastPoint");
         cast.transform.SetParent(hero.transform);
         cast.transform.localPosition=new Vector3(0,1.35f,.8f);
@@ -171,6 +172,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         projectilePrefab.AddComponent<EnergyProjectile>();
         projectilePrefab.SetActive(false);
         powers.Configure(cast.transform,~(1<<hero.layer),projectilePrefab);
+        powerVisuals.Configure(cast.transform);
         movement.cameraTransform=Camera.main?Camera.main.transform:null;
     }
 
