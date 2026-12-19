@@ -11,6 +11,10 @@ public class PrototypeTouchHud : MonoBehaviour
 
     private GUIStyle buttonStyle;
     private GUIStyle labelStyle;
+    private GUIStyle bannerStyle;
+    private int lastCompletionSerial;
+    private float completionBannerUntil;
+    private string completionBannerText;
     private RoyalRage.StoryMissionManager missionManager;
     private HeroHealth heroHealth;
     private EnemyHealth bossHealth;
@@ -24,6 +28,7 @@ public class PrototypeTouchHud : MonoBehaviour
         if (!jump) jump = FindObjectOfType<RoyalRage.HeroJumpAbility>();
         if (!dodge) dodge = FindObjectOfType<HeroDodgeAbility>();
         missionManager = FindObjectOfType<RoyalRage.StoryMissionManager>();
+        if (missionManager) lastCompletionSerial = missionManager.CompletionSerial;
         heroHealth = FindObjectOfType<HeroHealth>();
 
         GameObject boss = GameObject.Find("ROYAL_RAGE_BOSS");
@@ -36,6 +41,14 @@ public class PrototypeTouchHud : MonoBehaviour
                 bossDefeated = bossHealth.IsDefeated;
             }
         }
+    }
+
+    private void Update()
+    {
+        if (!missionManager || missionManager.CompletionSerial == lastCompletionSerial) return;
+        lastCompletionSerial = missionManager.CompletionSerial;
+        completionBannerText = "MISSION COMPLETE!\\n" + missionManager.LastCompletedMissionTitle + "\\nPOWER UPGRADED";
+        completionBannerUntil = Time.unscaledTime + 3.2f;
     }
 
     private void OnGUI()
@@ -67,6 +80,18 @@ public class PrototypeTouchHud : MonoBehaviour
 
         if (combat)
             GUI.Label(new Rect(16, 128, 220, 28), "COMBO x" + combat.ComboStep, labelStyle);
+
+        if (missionManager && missionManager.CurrentMission == null && missionManager.CurrentMissionIndex >= 0)
+            GUI.Label(new Rect(16, 12, Screen.width - 32, 42), "ALL MISSIONS COMPLETE!", labelStyle);
+
+        if (Time.unscaledTime < completionBannerUntil)
+        {
+            if (bannerStyle == null) bannerStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.Max(22, Screen.width / 28), fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, .82f, .25f) }, wordWrap = true };
+            float w = Mathf.Min(Screen.width * .72f, 560f), h = 112f;
+            float x = (Screen.width - w) * .5f, y = (Screen.height - h) * .34f;
+            GUI.Box(new Rect(x, y, w, h), GUIContent.none);
+            GUI.Label(new Rect(x + 12, y + 10, w - 24, h - 20), completionBannerText, bannerStyle);
+        }
 
         float s = Mathf.Clamp(Screen.width * .105f, 64f, 108f);
         float pad = 18f;
