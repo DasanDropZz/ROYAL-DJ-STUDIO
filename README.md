@@ -5,6 +5,7 @@ Third-person action game project targeting Android.
 ## Gameplay systems in this repository
 - Third-person camera-relative movement with mobile joystick input support.
 - Three-hit melee combo (light, heavy and finisher) with combo timeout.
+- Hero Animator bridge that feeds locomotion speed, grounded state and vertical velocity, and triggers attack and dodge states.
 - Enemy health plus a two-phase boss with telegraphed area-slam attack.
 - Ten-step superpower progression.
 - Ability controller, projectile attacks, jump boost, flight toggle, speed boost and teleport.
@@ -36,13 +37,14 @@ Third-person action game project targeting Android.
 ## Unity setup
 Use Unity 2022.3 LTS or newer. Copy the Assets folder into a Unity 3D project.
 
-1. Create a Player with CharacterController, ThirdPersonHeroController, PowerUnlockProgression, HeroCombatController, PowerAbilityController, HeroJumpAbility, HeroSpeedAbility, HeroTeleportAbility, and HeroFlightAbility.
+1. Create a Player with CharacterController, ThirdPersonHeroController, HeroAnimationDriver, PowerUnlockProgression, HeroCombatController, PowerAbilityController, HeroJumpAbility, HeroSpeedAbility, HeroTeleportAbility, and HeroFlightAbility.
 2. Assign the camera transform to the player controller and configure ThirdPersonCamera.
 3. Create an attack point child transform and assign it to HeroCombatController.
 4. Add EnemyHealth, CharacterController, and EnemyChaseAI to enemy prefabs; assign the player as target.
 5. Add MobileGameControls to a scene object and wire joystick/button UI events to its public methods.
 6. Assign projectile and particle prefabs to the power controller. Configure layers to prevent the player from hitting themselves.
 7. Add StoryMissionManager, author mission entries in the Inspector, and connect mission UI events.
+8. Add a humanoid Animator and Animator Controller to the hero model. Create float parameters `Speed` and `VerticalSpeed`, bool `Grounded`, and triggers `Attack`, `Dodge`, `Power`, and `Hit`. Use these parameters in a locomotion blend tree and combat state transitions; the driver sends the gameplay values and triggers.
 
 ## Run the greybox prototype
 1. Open a Unity 3D project and copy this repository's `Assets/Scripts` folder into it.
@@ -56,4 +58,4 @@ This is a greybox made from Unity primitives for testing gameplay flow. It is no
 Switch the Unity project to Android in Build Settings, install Android Build Support (SDK, NDK and OpenJDK), set package ID and orientation, then build an APK.
 
 ## Current status and limitations
-This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, detailed Chennai-inspired 3D environment, hero/enemy models, animations, polished UI prefabs, polished mission presentation, dodge animation/VFX, full mission content, sound, device testing and a Unity Android build. The sample gang-clear objective now counts actual enemy defeats; mission completion is surfaced with a timed HUD banner and campaign-clear message. Full authored mission content and polished UI are still needed. The photo feature currently previews a selected texture; it does not generate an identity-matched 3D character. No APK is included yet.
+This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, detailed Chennai-inspired 3D environment, hero/enemy models, authored animation clips and Animator Controller, polished UI prefabs, polished mission presentation, dodge animation/VFX, full mission content, sound, device testing and a Unity Android build. The sample gang-clear objective now counts actual enemy defeats; mission completion is surfaced with a timed HUD banner and campaign-clear message. Full authored mission content and polished UI are still needed. The photo feature currently previews a selected texture; it does not generate an identity-matched 3D character. No APK is included yet.
