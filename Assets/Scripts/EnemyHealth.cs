@@ -1,22 +1,16 @@
 using UnityEngine;
 using UnityEngine.Events;
-
 public class EnemyHealth : MonoBehaviour
 {
-    public int maxHealth = 100;
+    public float maxHealth=100f;
     public UnityEvent onDefeated;
-    int health;
-
-    void Awake() { health = maxHealth; }
-
-    public void TakeDamage(int amount)
+    private float health;
+    private void Awake(){health=maxHealth;}
+    public void TakeDamage(float amount)
     {
-        if (health <= 0) return;
-        health = Mathf.Max(0, health - Mathf.Abs(amount));
-        if (health == 0)
-        {
-            onDefeated?.Invoke();
-            Destroy(gameObject, 0.15f);
-        }
+        if(health<=0f)return;
+        health=Mathf.Max(0f,health-Mathf.Abs(amount));
+        if(health<=0f){onDefeated?.Invoke();Destroy(gameObject,.15f);}
     }
+    public void TakeDamage(int amount)=>TakeDamage((float)amount);
 }
