@@ -63,6 +63,7 @@ public class ProceduralHumanoidVisual : MonoBehaviour
             face.name = "CustomPhotoFacePreview";
             face.transform.SetParent(transform, false);
             face.transform.localPosition = new Vector3(0,1.91f,.218f);
+            face.transform.localRotation = Quaternion.Euler(0f,180f,0f);
             face.transform.localScale = new Vector3(.34f,.38f,1f);
             Collider col = face.GetComponent<Collider>();
             if (col) Destroy(col);
