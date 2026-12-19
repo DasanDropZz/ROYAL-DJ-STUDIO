@@ -24,6 +24,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         CreatePlayer(root.transform);
         CreateCamera();
         CreateEnemies(root.transform);
+        CreateMissionRoute(root.transform);
         CreateLighting();
         gameObject.AddComponent<PrototypeTouchHud>();
         Debug.Log("ROYAL RAGE greybox prototype generated. Use WASD/arrow keys, J to punch, and K to use power.");
@@ -138,6 +139,32 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
             EnemyChaseAI ai=enemy.AddComponent<EnemyChaseAI>();
             ai.SetTarget(player);
         }
+    }
+
+    private void CreateMissionRoute(Transform root)
+    {
+        GameObject managerObject=new GameObject("Story_Mission_Manager");
+        managerObject.transform.SetParent(root);
+        StoryMissionManager manager=managerObject.AddComponent<StoryMissionManager>();
+        StoryMissionManager.Mission[] route=new StoryMissionManager.Mission[3];
+        string[] titles={"First Day in Chennai","Clear the Street Gang","Protect the Neighbourhood"};
+        string[] objectives={"Reach the marked meeting point.","Defeat the gang members blocking the road.","Reach the neighbourhood safe zone."};
+        for(int i=0;i<route.Length;i++)
+        {
+            route[i]=new StoryMissionManager.Mission();
+            route[i].title=titles[i];
+            route[i].objective=objectives[i];
+            route[i].unlockPowerLevel=i+1;
+            GameObject marker=new GameObject("Mission_Objective_"+(i+1));
+            marker.transform.SetParent(root);
+            marker.transform.position=new Vector3(0,1f,22f+i*30f);
+            SphereCollider trigger=marker.AddComponent<SphereCollider>();
+            trigger.isTrigger=true; trigger.radius=3.5f;
+            MissionObjectiveTrigger objective=marker.AddComponent<MissionObjectiveTrigger>();
+            objective.Configure(manager);
+        }
+        manager.Configure(route,player.GetComponent<PowerUnlockProgression>());
+        manager.StartNextMission();
     }
 
     private void CreateLighting()
