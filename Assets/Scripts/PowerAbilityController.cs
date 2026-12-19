@@ -17,6 +17,8 @@ namespace RoyalRage
 
         private void Awake() => progression = GetComponent<PowerUnlockProgression>();
 
+        private void Update() { if (Input.GetKeyDown(KeyCode.K)) TryUseCurrentPower(); }
+
         public void Configure(Transform origin, LayerMask mask, GameObject projectilePrefab = null)
         {
             castPoint = origin;
@@ -64,6 +66,7 @@ namespace RoyalRage
             GameObject shot = Instantiate(energyProjectilePrefab, castPoint.position, castPoint.rotation);
             EnergyProjectile projectile = shot.GetComponent<EnergyProjectile>();
             if (projectile) projectile.Launch(castPoint.forward, projectileSpeed, damage, targetMask);
+            shot.SetActive(true);
         }
     }
 }
