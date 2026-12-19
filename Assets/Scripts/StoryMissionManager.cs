@@ -20,6 +20,8 @@ namespace RoyalRage
         public int CurrentMissionIndex { get; private set; } = -1;
         public int DefeatedTrackedEnemies { get; private set; }
         public int RequiredEnemyDefeats { get; private set; }
+        public int CompletionSerial { get; private set; }
+        public string LastCompletedMissionTitle { get; private set; }
 
         public Mission CurrentMission =>
             missions != null && CurrentMissionIndex >= 0 && CurrentMissionIndex < missions.Length
@@ -56,7 +58,7 @@ namespace RoyalRage
 
         private void HandleTrackedEnemyDefeated()
         {
-            DefeatedTrackedEnemies++;
+            DefeatedTrackedEnemies = Mathf.Min(DefeatedTrackedEnemies + 1, RequiredEnemyDefeats);
             TryCompleteDefeatMission();
         }
 
@@ -104,6 +106,9 @@ namespace RoyalRage
             if (completed == null) return;
 
             int completedIndex = CurrentMissionIndex;
+            LastCompletedMissionTitle = completed.title;
+            CompletionSerial++;
+
             if (progression != null)
             {
                 int nextPower = Mathf.Max(progression.CurrentLevel + 1, completed.unlockPowerLevel);
@@ -116,8 +121,6 @@ namespace RoyalRage
 
         private void SaveMissionProgress(int savedMissionCount)
         {
-            // PowerUnlockProgression loads PlayerPrefs in Start; use the saved level
-            // here so an early mission callback cannot overwrite it before Start runs.
             RoyalRageSaveSystem.SaveProgress(RoyalRageSaveSystem.LoadLevel(), savedMissionCount);
         }
     }
