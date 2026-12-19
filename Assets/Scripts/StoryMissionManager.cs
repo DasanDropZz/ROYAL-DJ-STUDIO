@@ -29,6 +29,16 @@ namespace RoyalRage
         {
             missions = missionList;
             progression = powerProgression;
+            if (missions == null || missions.Length == 0)
+            {
+                CurrentMissionIndex = -1;
+                return;
+            }
+
+            int savedProgress = RoyalRageSaveSystem.LoadMission();
+            CurrentMissionIndex = savedProgress > missions.Length
+                ? missions.Length
+                : Mathf.Clamp(savedProgress - 1, -1, missions.Length - 1);
         }
 
         public void ConfigureEnemyDefeatObjective(int requiredDefeats)
@@ -52,7 +62,6 @@ namespace RoyalRage
 
         private void TryCompleteDefeatMission()
         {
-            // Mission 2 (index 1) is the gang-clear mission.
             if (CurrentMissionIndex == 1 && RequiredEnemyDefeats > 0 &&
                 DefeatedTrackedEnemies >= RequiredEnemyDefeats)
                 CompleteCurrentMission();
@@ -60,20 +69,41 @@ namespace RoyalRage
 
         public void StartNextMission()
         {
+            if (missions == null) return;
             int next = CurrentMissionIndex + 1;
-            if (missions == null || next >= missions.Length) return;
+            if (next >= missions.Length)
+            {
+                CurrentMissionIndex = missions.Length;
+                SaveMissionProgress(missions.Length + 1);
+                return;
+            }
+
             CurrentMissionIndex = next;
+            SaveMissionProgress(CurrentMissionIndex + 1);
             onMissionStarted?.Invoke(next);
             TryCompleteDefeatMission();
         }
 
         public void CompleteCurrentMission()
         {
-            if (CurrentMission == null) return;
+            Mission completed = CurrentMission;
+            if (completed == null) return;
+
             int completedIndex = CurrentMissionIndex;
-            progression?.CompleteMainMission();
+            if (progression != null)
+            {
+                int nextPower = Mathf.Max(progression.CurrentLevel + 1, completed.unlockPowerLevel);
+                progression.SetLevel(nextPower);
+            }
+
             onMissionCompleted?.Invoke(completedIndex);
             StartNextMission();
+        }
+
+        private void SaveMissionProgress(int savedMissionCount)
+        {
+            int level = progression != null ? progression.CurrentLevel : RoyalRageSaveSystem.LoadLevel();
+            RoyalRageSaveSystem.SaveProgress(level, savedMissionCount);
         }
     }
 }
