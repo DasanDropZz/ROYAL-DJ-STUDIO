@@ -51,7 +51,7 @@ Use Unity 2022.3 LTS or newer. Copy the Assets folder into a Unity 3D project.
 ## Run the greybox prototype
 1. Open a Unity 3D project and copy this repository's `Assets/Scripts` folder into it.
 2. Create an empty scene object named `PrototypeBootstrap` and attach `RoyalRagePrototypeBootstrap`.
-3. Press Play. The script creates a simple Chennai-inspired test street, player capsule, enemy capsules, three mission checkpoints and a temporary touch HUD.
+3. Press Play. The main menu appears. Select a hero, optionally import a photo, then choose START GAME to create the Chennai-inspired street, procedural hero, enemy capsules, checkpoints and touch HUD.
 4. On desktop use WASD/arrow keys and J to punch; the on-screen POWER button activates the current unlocked ability. On Android, use the on-screen directional and action buttons. Chain punches within the combo window for a stronger third-hit finisher. The final street enemy is a boss: watch its warning flash and move out of slam range.
 
 This is a greybox made from Unity primitives for testing gameplay flow. It is not final art or a detailed Chennai city model.
