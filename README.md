@@ -10,6 +10,8 @@ Third-person action game project targeting Android.
 - Enemy chase/attack AI.
 - Story mission progression hooks.
 - Local progress saving with PlayerPrefs.
+- Hero health and local two-player duel round manager.
+- Mission objective trigger component.
 - Player photo preview hook (not 3D face mapping).
 
 ## Planned powers
