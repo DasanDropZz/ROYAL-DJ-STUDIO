@@ -178,9 +178,17 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
             SphereCollider trigger=marker.AddComponent<SphereCollider>();
             trigger.isTrigger=true; trigger.radius=3.5f;
             MissionObjectiveTrigger objective=marker.AddComponent<MissionObjectiveTrigger>();
-            objective.Configure(manager);
+            objective.Configure(manager,i);
         }
         manager.Configure(route,player.GetComponent<PowerUnlockProgression>());
+
+        // The gang-clear mission is completed only after every spawned gang member,
+        // including the final boss, has been defeated.
+        EnemyHealth[] trackedEnemies = root.GetComponentsInChildren<EnemyHealth>();
+        manager.ConfigureEnemyDefeatObjective(trackedEnemies.Length);
+        foreach (EnemyHealth enemy in trackedEnemies)
+            manager.TrackEnemy(enemy);
+
         manager.StartNextMission();
     }
 
