@@ -88,6 +88,7 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         ThirdPersonHeroController movement=hero.AddComponent<ThirdPersonHeroController>();
         hero.AddComponent<PowerUnlockProgression>();
         hero.AddComponent<HeroCombatController>();
+        hero.AddComponent<HeroAnimationDriver>();
         hero.AddComponent<HeroHealth>();
         hero.AddComponent<HeroDodgeAbility>();
         hero.AddComponent<HeroJumpAbility>();
