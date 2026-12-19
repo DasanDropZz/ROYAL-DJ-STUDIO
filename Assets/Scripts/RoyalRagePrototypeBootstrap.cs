@@ -9,10 +9,14 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
     [SerializeField] private int enemies = 5;
     [SerializeField] private bool buildOnStart = true;
     private Transform player;
+    private RoyalRageFrontEnd frontEnd;
 
     private void Start()
     {
-        if (buildOnStart) BuildPrototype();
+        frontEnd = GetComponent<RoyalRageFrontEnd>();
+        if (!frontEnd) frontEnd = gameObject.AddComponent<RoyalRageFrontEnd>();
+        frontEnd.Initialize(this);
+        // The front end starts the prototype after the player chooses PLAY STORY.
     }
 
     [ContextMenu("Build ROYAL RAGE Prototype")]
@@ -79,7 +83,10 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
         hero.transform.SetParent(root);
         hero.transform.position=new Vector3(0,1.2f,-18);
         hero.tag="Player";
-        hero.GetComponent<Renderer>().material=MakeMaterial(new Color(.12f,.18f,.28f));
+        Material heroMaterial=MakeMaterial(RoyalRageFrontEnd.GetSelectedHeroColor());
+        Texture2D customHeroPhoto=RoyalRageFrontEnd.LoadCustomHeroPhoto();
+        if(customHeroPhoto) heroMaterial.mainTexture=customHeroPhoto;
+        hero.GetComponent<Renderer>().material=heroMaterial;
         Destroy(hero.GetComponent<CapsuleCollider>());
         CharacterController motor=hero.AddComponent<CharacterController>();
         motor.height=2f; motor.radius=.42f; motor.center=new Vector3(0,1f,0);
