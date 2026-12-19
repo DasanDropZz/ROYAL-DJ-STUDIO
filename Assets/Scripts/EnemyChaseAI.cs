@@ -14,6 +14,8 @@ namespace RoyalRage
         private CharacterController motor;
         private float nextAttack;
 
+        public void SetTarget(Transform value) => target = value;
+
         private void Awake() => motor = GetComponent<CharacterController>();
         private void Update()
         {
