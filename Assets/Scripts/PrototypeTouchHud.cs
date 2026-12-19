@@ -8,12 +8,14 @@ public class PrototypeTouchHud:MonoBehaviour
     [SerializeField] private RoyalRage.PowerAbilityController powers;
     [SerializeField] private RoyalRage.HeroJumpAbility jump;
     private GUIStyle buttonStyle;
+    private RoyalRage.StoryMissionManager missionManager;
     private void Awake()
     {
         if(!hero)hero=FindObjectOfType<ThirdPersonHeroController>();
         if(!combat)combat=FindObjectOfType<HeroCombatController>();
         if(!powers)powers=FindObjectOfType<RoyalRage.PowerAbilityController>();
         if(!jump)jump=FindObjectOfType<RoyalRage.HeroJumpAbility>();
+        missionManager=FindObjectOfType<RoyalRage.StoryMissionManager>();
     }
     private void OnGUI()
     {
@@ -23,6 +25,10 @@ public class PrototypeTouchHud:MonoBehaviour
             buttonStyle=new GUIStyle(GUI.skin.button);
             buttonStyle.fontSize=Mathf.Max(18,Screen.width/42);
             buttonStyle.fontStyle=FontStyle.Bold;
+        }
+        if(missionManager&&missionManager.CurrentMission!=null)
+        {
+            GUI.Label(new Rect(16,12,Screen.width-32,54),missionManager.CurrentMission.title+" — "+missionManager.CurrentMission.objective,buttonStyle);
         }
         float s=Mathf.Clamp(Screen.width*.105f,64f,108f);
         float pad=18f;
