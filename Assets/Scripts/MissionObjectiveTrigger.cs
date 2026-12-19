@@ -1,4 +1,5 @@
 using UnityEngine;
+using RoyalRage;
 public class MissionObjectiveTrigger:MonoBehaviour
 {
     [SerializeField] private StoryMissionManager missionManager;
