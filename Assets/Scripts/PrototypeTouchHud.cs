@@ -1,0 +1,46 @@
+using UnityEngine;
+
+// Temporary functional touch HUD for the greybox build. Replace with polished Canvas UI later.
+public class PrototypeTouchHud:MonoBehaviour
+{
+    [SerializeField] private ThirdPersonHeroController hero;
+    [SerializeField] private HeroCombatController combat;
+    [SerializeField] private RoyalRage.PowerAbilityController powers;
+    [SerializeField] private RoyalRage.HeroJumpAbility jump;
+    private GUIStyle buttonStyle;
+    private void Awake()
+    {
+        if(!hero)hero=FindObjectOfType<ThirdPersonHeroController>();
+        if(!combat)combat=FindObjectOfType<HeroCombatController>();
+        if(!powers)powers=FindObjectOfType<RoyalRage.PowerAbilityController>();
+        if(!jump)jump=FindObjectOfType<RoyalRage.HeroJumpAbility>();
+    }
+    private void OnGUI()
+    {
+        if(!hero)return;
+        if(buttonStyle==null)
+        {
+            buttonStyle=new GUIStyle(GUI.skin.button);
+            buttonStyle.fontSize=Mathf.Max(18,Screen.width/42);
+            buttonStyle.fontStyle=FontStyle.Bold;
+        }
+        float s=Mathf.Clamp(Screen.width*.105f,64f,108f);
+        float pad=18f;
+        Vector2 move=Vector2.zero;
+        Rect up=new Rect(pad+s,pad+s*.15f,s,s*.8f);
+        Rect left=new Rect(pad,pad+s,s,s*.8f);
+        Rect down=new Rect(pad+s,pad+s,s,s*.8f);
+        Rect right=new Rect(pad+s*2,pad+s,s,s*.8f);
+        if(GUI.RepeatButton(up,"▲",buttonStyle))move.y=1;
+        if(GUI.RepeatButton(down,"▼",buttonStyle))move.y=-1;
+        if(GUI.RepeatButton(left,"◀",buttonStyle))move.x=-1;
+        if(GUI.RepeatButton(right,"▶",buttonStyle))move.x=1;
+        hero.SetMobileInput(move);
+
+        float actionX=Screen.width-pad-s;
+        float baseY=Screen.height-pad-s;
+        if(GUI.Button(new Rect(actionX,baseY,s,s),"PUNCH",buttonStyle))combat?.Attack();
+        if(GUI.Button(new Rect(actionX-s*1.1f,baseY-s*.9f,s,s),"POWER",buttonStyle))powers?.TryUseCurrentPower();
+        if(GUI.Button(new Rect(actionX,baseY-s*1.1f,s,s),"JUMP",buttonStyle))jump?.TryJump();
+    }
+}
