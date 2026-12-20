@@ -1,0 +1,45 @@
+name: ROYAL RAGE - Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "Assets/**"
+      - "Packages/**"
+      - "ProjectSettings/**"
+      - ".github/workflows/royal-rage-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build ROYAL RAGE APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout ROYAL RAGE project
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: true
+
+      - name: Build Android with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          buildName: ROYAL-RAGE
+          buildsPath: build
+
+      - name: Upload ROYAL RAGE APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROYAL-RAGE-Android
+          path: build/Android/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
