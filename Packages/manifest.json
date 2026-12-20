@@ -5,6 +5,16 @@
     "com.unity.modules.imageconversion": "1.0.0",
     "com.unity.modules.particlesystem": "1.0.0",
     "com.unity.modules.physics": "1.0.0",
-    "com.unity.ugui": "1.0.0"
-  }
+    "com.unity.ugui": "1.0.0",
+    "com.yasirkula.nativegallery": "1.9.5"
+  },
+  "scopedRegistries": [
+    {
+      "name": "OpenUPM",
+      "url": "https://package.openupm.com",
+      "scopes": [
+        "com.yasirkula.nativegallery"
+      ]
+    }
+  ]
 }
