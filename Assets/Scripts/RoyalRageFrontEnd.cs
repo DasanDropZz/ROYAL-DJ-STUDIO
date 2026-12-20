@@ -1,9 +1,6 @@
 using System.IO;
 using UnityEngine;
 
-#if NATIVE_GALLERY
-using NativeGalleryNamespace;
-#endif
 
 // Lightweight runtime front end for the greybox. Replace OnGUI with authored Canvas UI for release.
 public class RoyalRageFrontEnd : MonoBehaviour
@@ -87,19 +84,27 @@ public class RoyalRageFrontEnd : MonoBehaviour
 
     private void PickPhoto()
     {
-#if NATIVE_GALLERY
-        NativeGallery.GetImageFromGallery(path =>
+NativeGallery.GetImageFromGallery(path =>
         {
-            if (string.IsNullOrEmpty(path)) return;
-            byte[] bytes = File.ReadAllBytes(path);
+            if (string.IsNullOrEmpty(path))
+            {
+                photoStatus = "No photo selected.";
+                return;
+            }
+
+            Texture2D pickedTexture = NativeGallery.LoadImageAtPath(path, 1024, false);
+            if (pickedTexture == null)
+            {
+                photoStatus = "Could not load that image. Please choose another photo.";
+                return;
+            }
+
             string savedPath = Path.Combine(Application.persistentDataPath, "royal_rage_custom_hero.jpg");
-            File.WriteAllBytes(savedPath, bytes);
-            LoadSavedPhoto();
-            photoStatus = "Photo saved for this device.";
+            File.WriteAllBytes(savedPath, pickedTexture.EncodeToJPG(90));
+            if (customPhoto) Destroy(customPhoto);
+            customPhoto = pickedTexture;
+            photoStatus = "Hero photo selected and saved.";
         }, "Choose your hero photo", "image/*");
-#else
-        photoStatus = "Gallery picker needs the NativeGallery Unity plugin (NATIVE_GALLERY define).";
-#endif
     }
 
     private void LoadSavedPhoto()
