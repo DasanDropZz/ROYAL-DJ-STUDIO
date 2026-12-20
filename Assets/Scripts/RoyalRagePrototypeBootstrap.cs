@@ -11,6 +11,18 @@ public class RoyalRagePrototypeBootstrap : MonoBehaviour
     private Transform player;
     private RoyalRageFrontEnd frontEnd;
 
+    private void Awake()
+    {
+        // Keep the prototype in landscape and use the full display area on phones.
+        Screen.autorotateToPortrait = false;
+        Screen.autorotateToPortraitUpsideDown = false;
+        Screen.autorotateToLandscapeLeft = true;
+        Screen.autorotateToLandscapeRight = false;
+        Screen.orientation = ScreenOrientation.LandscapeLeft;
+        Screen.fullScreen = true;
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+    }
+
     private void Start()
     {
         frontEnd = GetComponent<RoyalRageFrontEnd>();
