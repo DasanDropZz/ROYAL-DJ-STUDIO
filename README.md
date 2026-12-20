@@ -17,7 +17,8 @@ Third-person action game project targeting Android.
 - Mission-specific checkpoint triggers that cannot complete the wrong mission.
 - Tracked enemy-defeat objective: the gang-clear mission advances only after all spawned gang enemies and the boss are defeated.
 - Configurable enemy max-health initialization, including the boss health refill.
-- Runtime ROYAL RAGE main menu, story launch flow, three selectable hero styles and custom-photo preview/import hook.
+- Runtime ROYAL RAGE main menu, story launch flow, three selectable hero styles and NativeGallery-powered Android/iOS photo picker with saved photo preview.
+- Landscape-left orientation and full-screen phone display are enforced at runtime and in Android build settings.
 - Procedural Chennai-inspired greybox scene generator with street blocks, storefronts, player, enemy group and three sample mission markers.
 - Mobile pause/resume overlay with time-freeze and safe time-scale reset when the HUD unloads.
 - Temporary on-screen mobile touch HUD (direction buttons, punch, jump, power, dodge and pause), with hero/boss health bars, boss-defeated state, gang defeat counter, combo readout, timed mission-completion banner and campaign-clear message.
@@ -61,7 +62,7 @@ This is a greybox made from Unity primitives for testing gameplay flow. It is no
 Switch the Unity project to Android in Build Settings, install Android Build Support (SDK, NDK and OpenJDK), set package ID and orientation, then build an APK.
 
 ## Current status and limitations
-This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, detailed Chennai-inspired 3D environment, hero/enemy models, authored animation clips and Animator Controller, polished UI prefabs, polished mission presentation, dodge animation/VFX, full mission content, sound, device testing and a Unity Android build. The sample gang-clear objective now counts actual enemy defeats; mission completion is surfaced with a timed HUD banner and campaign-clear message. Full authored mission content and polished UI are still needed. Enemy and boss animation bridge scripts are wired, but actual enemy/boss models, clips and Animator Controllers still need to be supplied. Character selection currently changes the prototype hero material; custom photo import uses an optional NativeGallery integration and applies the selected image as a material texture preview, not identity-matched 3D face mapping. The menu uses temporary OnGUI controls rather than final polished Canvas UI. No APK is included yet.
+This repository contains gameplay scripts and integration hooks, not a finished playable game. It still needs the actual Unity scene, detailed Chennai-inspired 3D environment, hero/enemy models, authored animation clips and Animator Controller, polished UI prefabs, polished mission presentation, dodge animation/VFX, full mission content, sound, device testing and a Unity Android build. The sample gang-clear objective now counts actual enemy defeats; mission completion is surfaced with a timed HUD banner and campaign-clear message. Full authored mission content and polished UI are still needed. Enemy and boss animation bridge scripts are wired, but actual enemy/boss models, clips and Animator Controllers still need to be supplied. Character selection currently changes the prototype hero material; custom photo import uses NativeGallery and applies the selected image as a material texture preview, not identity-matched 3D face mapping. The menu uses temporary OnGUI controls rather than final polished Canvas UI. No APK is included yet.
 
 
 ## Prototype visual pass (December 2026)
