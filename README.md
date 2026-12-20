@@ -19,7 +19,8 @@ Third-person action game project targeting Android.
 - Configurable enemy max-health initialization, including the boss health refill.
 - Runtime ROYAL RAGE main menu, story launch flow, three selectable hero styles and custom-photo preview/import hook.
 - Procedural Chennai-inspired greybox scene generator with street blocks, storefronts, player, enemy group and three sample mission markers.
-- Temporary on-screen mobile touch HUD (direction buttons, punch, jump, power and dodge), with hero/boss health bars, boss-defeated state, gang defeat counter, combo readout, timed mission-completion banner and campaign-clear message.
+- Mobile pause/resume overlay with time-freeze and safe time-scale reset when the HUD unloads.
+- Temporary on-screen mobile touch HUD (direction buttons, punch, jump, power, dodge and pause), with hero/boss health bars, boss-defeated state, gang defeat counter, combo readout, timed mission-completion banner and campaign-clear message.
 - Prototype street encounter now spawns a high-health boss as the final gang enemy.
 - Player photo preview hook (not 3D face mapping).
 
