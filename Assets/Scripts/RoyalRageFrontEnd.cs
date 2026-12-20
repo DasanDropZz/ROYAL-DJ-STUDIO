@@ -27,17 +27,19 @@ public class RoyalRageFrontEnd : MonoBehaviour
     private void OnGUI()
     {
         if (state == ScreenState.Playing) return;
-        float w = Mathf.Min(Screen.width * .82f, 620f);
+        // Scale the temporary menu against the actual landscape display size.
+        float uiScale = Mathf.Clamp(Screen.height / 800f, .85f, 1.6f);
+        float w = Mathf.Min(Screen.width * .82f, Screen.height * 1.55f);
         float x = (Screen.width - w) * .5f;
-        float y = Screen.height * .12f;
-        float h = Screen.height * .76f;
+        float y = Screen.height * .10f;
+        float h = Screen.height * .80f;
         GUI.Box(new Rect(x, y, w, h), GUIContent.none);
         GUIStyle heading = new GUIStyle(GUI.skin.label) {
-            alignment = TextAnchor.MiddleCenter, fontSize = Mathf.Max(25, Screen.width / 24),
+            alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(32f * uiScale),
             fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f,.78f,.2f) }
         };
         GUIStyle body = new GUIStyle(GUI.skin.label) {
-            alignment = TextAnchor.MiddleCenter, fontSize = Mathf.Max(16, Screen.width / 42),
+            alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(19f * uiScale),
             wordWrap = true, normal = { textColor = Color.white }
         };
         GUI.Label(new Rect(x + 12, y + 12, w - 24, 55), "ROYAL RAGE", heading);
@@ -46,9 +48,9 @@ public class RoyalRageFrontEnd : MonoBehaviour
         {
             GUI.Label(new Rect(x + 20, y + 76, w - 40, 54),
                 "CHENNAI OPEN-WORLD ACTION  •  OFFLINE STORY", body);
-            if (GUI.Button(new Rect(x + w*.18f, y + h*.42f, w*.64f, 58), "PLAY STORY"))
+            if (GUI.Button(new Rect(x + w*.18f, y + h*.42f, w*.64f, 58f * uiScale), "PLAY STORY"))
                 state = ScreenState.CharacterSelect;
-            if (GUI.Button(new Rect(x + w*.18f, y + h*.42f + 72, w*.64f, 52), "CHARACTER SELECT"))
+            if (GUI.Button(new Rect(x + w*.18f, y + h*.42f + 72f * uiScale, w*.64f, 52f * uiScale), "CHARACTER SELECT"))
                 state = ScreenState.CharacterSelect;
             GUI.Label(new Rect(x + 24, y + h - 72, w - 48, 48),
                 "10 power levels • Street fights • Boss battles", body);
@@ -56,28 +58,28 @@ public class RoyalRageFrontEnd : MonoBehaviour
         else
         {
             GUI.Label(new Rect(x + 20, y + 68, w - 40, 42), "SELECT YOUR HERO", body);
-            float buttonW = (w - 56) / 3f;
+            float buttonW = (w - 56f * uiScale) / 3f;
             for (int i = 0; i < heroNames.Length; i++)
             {
-                Rect r = new Rect(x + 14 + i*(buttonW + 14), y + 126, buttonW, 58);
+                Rect r = new Rect(x + 14f * uiScale + i*(buttonW + 14f * uiScale), y + 126f * uiScale, buttonW, 58f * uiScale);
                 GUI.backgroundColor = i == selectedHero ? new Color(1f,.72f,.18f) : Color.gray;
                 if (GUI.Button(r, heroNames[i])) selectedHero = i;
             }
             GUI.backgroundColor = Color.white;
-            Rect photoRect = new Rect(x + 22, y + 202, 112, 112);
+            Rect photoRect = new Rect(x + 22f * uiScale, y + 202f * uiScale, 112f * uiScale, 112f * uiScale);
             GUI.Box(photoRect, GUIContent.none);
             if (customPhoto) GUI.DrawTexture(photoRect, customPhoto, ScaleMode.ScaleToFit);
-            GUI.Label(new Rect(x + 144, y + 204, w - 166, 46), photoStatus, body);
-            if (GUI.Button(new Rect(x + 144, y + 254, w - 166, 48), "UPLOAD YOUR PHOTO"))
+            GUI.Label(new Rect(x + 144f * uiScale, y + 204f * uiScale, w - 166f * uiScale, 46f * uiScale), photoStatus, body);
+            if (GUI.Button(new Rect(x + 144f * uiScale, y + 254f * uiScale, w - 166f * uiScale, 48f * uiScale), "UPLOAD YOUR PHOTO"))
                 PickPhoto();
-            if (GUI.Button(new Rect(x + 22, y + h - 132, w - 44, 48), "START GAME"))
+            if (GUI.Button(new Rect(x + 22f * uiScale, y + h - 132f * uiScale, w - 44f * uiScale, 48f * uiScale), "START GAME"))
             {
                 PlayerPrefs.SetInt("RR_HeroStyle", selectedHero);
                 PlayerPrefs.Save();
                 state = ScreenState.Playing;
                 if (bootstrap) bootstrap.BuildPrototype();
             }
-            if (GUI.Button(new Rect(x + 22, y + h - 72, w - 44, 42), "BACK"))
+            if (GUI.Button(new Rect(x + 22f * uiScale, y + h - 72f * uiScale, w - 44f * uiScale, 42f * uiScale), "BACK"))
                 state = ScreenState.MainMenu;
         }
     }
