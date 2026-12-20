@@ -19,6 +19,7 @@ public class PrototypeTouchHud : MonoBehaviour
     private HeroHealth heroHealth;
     private EnemyHealth bossHealth;
     private bool bossDefeated;
+    private bool paused;
 
     private void Awake()
     {
@@ -55,6 +56,28 @@ public class PrototypeTouchHud : MonoBehaviour
     {
         if (!hero) return;
         EnsureStyles();
+
+        if (paused)
+        {
+            float panelW = Mathf.Min(Screen.width * .72f, 440f);
+            float panelH = 220f;
+            float panelX = (Screen.width - panelW) * .5f;
+            float panelY = (Screen.height - panelH) * .5f;
+            GUI.Box(new Rect(panelX, panelY, panelW, panelH), GUIContent.none);
+            GUIStyle pauseTitle = new GUIStyle(labelStyle)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = Mathf.Max(26, Screen.width / 24)
+            };
+            GUI.Label(new Rect(panelX + 12, panelY + 20, panelW - 24, 54), "GAME PAUSED", pauseTitle);
+            if (GUI.Button(new Rect(panelX + panelW * .18f, panelY + 100, panelW * .64f, 58), "RESUME", buttonStyle))
+                ResumeGame();
+            return;
+        }
+
+        float pauseW = Mathf.Clamp(Screen.width * .12f, 76f, 112f);
+        if (GUI.Button(new Rect(Screen.width - pauseW - 16f, 16f, pauseW, 48f), "Ⅱ  PAUSE", buttonStyle))
+            PauseGame();
 
         if (missionManager && missionManager.CurrentMission != null)
         {
@@ -112,6 +135,25 @@ public class PrototypeTouchHud : MonoBehaviour
         if (GUI.Button(new Rect(actionX - s * 1.1f, baseY - s * .9f, s, s), "POWER", buttonStyle)) powers?.TryUseCurrentPower();
         if (GUI.Button(new Rect(actionX - s * 1.1f, baseY, s, s), "DODGE", buttonStyle)) dodge?.TryDodge();
         if (GUI.Button(new Rect(actionX, baseY - s * 1.1f, s, s), "JUMP", buttonStyle)) jump?.TryJump();
+    }
+
+    private void PauseGame()
+    {
+        if (paused) return;
+        paused = true;
+        Time.timeScale = 0f;
+    }
+
+    private void ResumeGame()
+    {
+        paused = false;
+        Time.timeScale = 1f;
+    }
+
+    private void OnDestroy()
+    {
+        // Never leave the rest of the app frozen if this HUD is unloaded.
+        Time.timeScale = 1f;
     }
 
     private void EnsureStyles()
